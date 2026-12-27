@@ -1,7 +1,6 @@
 package io.github.maksimverzakov.hush.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -21,9 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +34,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +46,7 @@ import io.github.maksimverzakov.hush.model.SoundType
 
 /**
  * Circular sound picker centered on the screen:
- * - Stationary active sound icon (`32dp`) anchored cleanly on top with a calm in-place crossfade
+ * - Stationary active sound icon (`32dp`) anchored cleanly on top with fluid in-place stroke morphing
  * - Active sound title (`headlineMedium`) dead-center below the icon, flanked by smaller,
  *   faded previous/next sound names melting into horizontal edge vignettes.
  *
@@ -62,6 +58,7 @@ fun SoundCarousel(
     onSelectSound: (SoundType) -> Unit,
     modifier: Modifier = Modifier,
     titleDragOffsetPx: () -> Float = { 0f },
+    titleDragFraction: () -> Float = { 0f },
 ) {
     val sounds = SoundType.entries
     val count = sounds.size
@@ -72,20 +69,13 @@ fun SoundCarousel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Stationary active sound icon anchored in place with a calm in-place crossfade
-        Crossfade(
-            targetState = selectedSound,
-            animationSpec = tween(durationMillis = 200),
+        // Stationary active sound icon anchored in place with live-scrubbed vector stroke morphing
+        MorphingSoundIcon(
+            soundType = selectedSound,
+            tint = MaterialTheme.colorScheme.primary,
+            dragFraction = titleDragFraction,
             modifier = Modifier.testTag("sound_carousel_icon"),
-            label = "soundIconCrossfade",
-        ) { sound ->
-            Icon(
-                painter = painterResource(sound.iconRes),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp),
-            )
-        }
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 

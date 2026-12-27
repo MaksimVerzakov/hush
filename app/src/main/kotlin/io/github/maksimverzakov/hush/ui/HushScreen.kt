@@ -204,11 +204,18 @@ fun HushScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Centered sound carousel (stationary icon on top, draggable prev | active | next row below)
+            // Centered sound carousel (stationary icon scrubbing live on drag, draggable title row below)
             SoundCarousel(
                 selectedSound = uiState.selectedSound,
                 onSelectSound = onSelectSound,
                 titleDragOffsetPx = { dragOffsetX.value },
+                titleDragFraction = {
+                    if (maxHorizontalDragPx > 0f) {
+                        (-dragOffsetX.value / maxHorizontalDragPx).coerceIn(-1f, 1f)
+                    } else {
+                        0f
+                    }
+                },
             )
 
             Spacer(modifier = Modifier.height(8.dp))
