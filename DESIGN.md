@@ -76,7 +76,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 - **Centered Focal Composition:** `32dp` Icon → `8dp` → Sound title row (`prev | active | next`, `>= 48dp` row height, `0.52` preview alpha) → `8dp` → `SleepTimerDisplay` (active timer → `6dp` → next preview at `0.48` alpha inside a `>= 48dp` touch box) → `28dp` → `PlayPauseButton` (`144dp` glow frame around `96dp` button), centered inside the full-screen 2D swipe surface.
 - **Circular Motion & Direct Manipulation:**
   - Full-screen 2D swipe surface locks horizontal vs vertical axis after `12dp` slop and tracks the thumb with rubber-band damping (`SoundCarousel`'s title row horizontally up to `±52dp` while its top icon stays stationary, `SleepTimerDisplay` vertically up to `±32dp`), springing back cleanly on sub-threshold drags.
-  - `SoundCarousel`: stationary centered icon with a calm `200ms` in-place crossfade; `260ms` `FastOutSlowInEasing` full-width horizontal slide on the title row respecting circular wrap-around direction (`Plane → White` slides forward cleanly). All 8 custom sound icons share a uniform `1.8dp` rounded stroke weight.
+  - `SoundCarousel`: stationary centered `MorphingSoundIcon` that fluidly morphs its 6 unified-stroke (`1.8dp`) vector paths in place (`380ms` cubic ease with subtle per-slot stagger, interruptible on rapid swipes); `260ms` `FastOutSlowInEasing` full-width horizontal slide on the title row respecting circular wrap-around direction (`Plane → White` slides forward cleanly). All 8 custom sound icons share a uniform `1.8dp` rounded stroke weight.
   - `SleepTimerDisplay`: `240ms` `FastOutSlowInEasing` vertical slide respecting circular wrap-around direction (`8:00:00 → ∞` slides upward cleanly); softly dims countdown ink during the final 60s fade-out.
   - `PlayPauseButton`: `320ms` circle (`48dp` radius) ↔ squircle (`28dp` radius) morph + crossfaded/scaled Play↔Pause glyph + feathered `4.2s` radial moonlight glow (`0.08`–`0.24` alpha while playing, softened during the final 60s fade-out).
 - **Touch Targets:** `PlayPauseButton` is `96dp`; adjacent sound/timer previews have `>= 48dp` accessible touch targets in addition to full-screen 2D swipe gestures.
@@ -89,7 +89,8 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `SoundCarousel` | Circular sound picker centered on screen: active `32dp` icon stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
+| `MorphingSoundIcon` | Stationary `32dp` pure-Compose vector stroke-morphing icon that fluidly morphs all 6 unified `1.8dp` rounded stroke curves in place between any two `SoundType` shapes with zero external dependencies and interruptible mid-flight transitions |
+| `SoundCarousel` | Circular sound picker centered on screen: stationary `MorphingSoundIcon` (`32dp`) stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
 | `SleepTimerDisplay` | Borderless digital timer directly below `SoundCarousel` (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`) that seamlessly becomes the live tabular countdown (`29:59`) on Play, with ONLY the next circular option faded below |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, low-glare `primaryContainer` + subtle `primary` hairline border) with a crossfaded Play/Pause glyph and feathered radial breathing glow while playing |
 
