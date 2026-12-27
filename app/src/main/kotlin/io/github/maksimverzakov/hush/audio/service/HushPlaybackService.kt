@@ -219,16 +219,6 @@ class HushPlaybackService : Service() {
                 pausePlayback(immediateSilence = false, keepAudioFocus = false)
             }
 
-            ACTION_TOGGLE -> {
-                resumeOnAudioFocusGain = false
-                if (isPlaying) {
-                    pausePlayback(immediateSilence = false, keepAudioFocus = false)
-                } else {
-                    promoteToForeground()
-                    startPlayback(requestFocus = true)
-                }
-            }
-
             ACTION_SELECT_SOUND -> {
                 intent.getStringExtra(EXTRA_SOUND)
                     ?.let { name -> SoundType.entries.firstOrNull { it.name == name } }
@@ -856,7 +846,6 @@ class HushPlaybackService : Service() {
 
         const val ACTION_PLAY = "io.github.maksimverzakov.hush.action.PLAY"
         const val ACTION_PAUSE = "io.github.maksimverzakov.hush.action.PAUSE"
-        const val ACTION_TOGGLE = "io.github.maksimverzakov.hush.action.TOGGLE"
         const val ACTION_SELECT_SOUND = "io.github.maksimverzakov.hush.action.SELECT_SOUND"
         const val ACTION_PREVIOUS_SOUND = "io.github.maksimverzakov.hush.action.PREVIOUS_SOUND"
         const val ACTION_NEXT_SOUND = "io.github.maksimverzakov.hush.action.NEXT_SOUND"

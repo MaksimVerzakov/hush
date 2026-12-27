@@ -8,15 +8,11 @@ import kotlin.math.tanh
 
 /** Simple 6 dB/oct one-pole low-pass filter with zero heap allocations per sample. */
 class OnePoleLowPass(sampleRate: Int, cutoffHz: Float) {
-    private val sr = sampleRate.toFloat().coerceAtLeast(8_000f)
-    private var alpha: Float = 1f
+    private val alpha: Float
     private var y: Float = 0f
 
     init {
-        setCutoff(cutoffHz)
-    }
-
-    fun setCutoff(cutoffHz: Float) {
+        val sr = sampleRate.toFloat().coerceAtLeast(8_000f)
         val clamped = cutoffHz.coerceIn(10f, sr * 0.45f)
         alpha = (1.0 - exp(-2.0 * PI * clamped / sr)).toFloat()
     }
@@ -24,10 +20,6 @@ class OnePoleLowPass(sampleRate: Int, cutoffHz: Float) {
     fun process(x: Float): Float {
         y += alpha * (x - y)
         return y
-    }
-
-    fun reset() {
-        y = 0f
     }
 }
 
@@ -48,11 +40,6 @@ class OnePoleHighPass(sampleRate: Int, cutoffHz: Float) {
         prevX = x
         prevY = y
         return y
-    }
-
-    fun reset() {
-        prevX = 0f
-        prevY = 0f
     }
 }
 
@@ -119,11 +106,6 @@ class BiquadFilter(private val sampleRate: Int) {
         z1 = b1 * x - a1 * out + z2
         z2 = b2 * x - a2 * out
         return out
-    }
-
-    fun reset() {
-        z1 = 0f
-        z2 = 0f
     }
 }
 
