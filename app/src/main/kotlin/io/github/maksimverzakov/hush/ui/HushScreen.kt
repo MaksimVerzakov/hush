@@ -149,7 +149,7 @@ fun HushScreen(
                 onSelectTimer = onSelectTimer,
             )
 
-            Spacer(modifier = Modifier.height(52.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             // Primary Play/Pause button centered directly beneath in comfortable thumb reach
             PlayPauseButton(

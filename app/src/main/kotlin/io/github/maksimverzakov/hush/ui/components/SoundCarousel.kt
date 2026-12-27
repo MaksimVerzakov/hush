@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,13 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.maksimverzakov.hush.R
 import io.github.maksimverzakov.hush.model.SoundType
 
 /**
@@ -57,6 +62,7 @@ fun SoundCarousel(
     val sounds = SoundType.entries
     val count = sounds.size
     val bgColor = MaterialTheme.colorScheme.background
+    val haptic = LocalHapticFeedback.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -106,26 +112,37 @@ fun SoundCarousel(
                 val index = sounds.indexOf(sound)
                 val prevSound = sounds[(index - 1 + count) % count]
                 val nextSound = sounds[(index + 1) % count]
+                val prevSoundLabel = stringResource(prevSound.labelRes)
+                val nextSoundLabel = stringResource(nextSound.labelRes)
+                val prevSoundDescription = stringResource(R.string.cd_previous_sound, prevSoundLabel)
+                val nextSoundDescription = stringResource(R.string.cd_next_sound, nextSoundLabel)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Previous sound peeking on the left (smaller, faded, tappable)
+                    // Previous sound peeking on the left (smaller, faded, >= 48dp accessible touch target)
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                contentDescription = prevSoundDescription
+                            }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Button,
-                                onClick = { onSelectSound(prevSound) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectSound(prevSound)
+                                },
                             )
                             .padding(end = 20.dp),
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         Text(
-                            text = stringResource(prevSound.labelRes),
+                            text = prevSoundLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -147,21 +164,28 @@ fun SoundCarousel(
                         },
                     )
 
-                    // Next sound peeking on the right (smaller, faded, tappable)
+                    // Next sound peeking on the right (smaller, faded, >= 48dp accessible touch target)
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                contentDescription = nextSoundDescription
+                            }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Button,
-                                onClick = { onSelectSound(nextSound) },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectSound(nextSound)
+                                },
                             )
                             .padding(start = 20.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
-                            text = stringResource(nextSound.labelRes),
+                            text = nextSoundLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -178,7 +202,7 @@ fun SoundCarousel(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .width(44.dp)
-                    .height(40.dp)
+                    .height(48.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(bgColor, Color.Transparent),
@@ -189,7 +213,7 @@ fun SoundCarousel(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .width(44.dp)
-                    .height(40.dp)
+                    .height(48.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(Color.Transparent, bgColor),

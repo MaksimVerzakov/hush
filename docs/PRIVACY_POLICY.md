@@ -14,7 +14,7 @@ The app has no internet permission and contains no ads, in-app purchases, accoun
 
 **Settings:** the app remembers your last selected sound and appearance mode (Dark, Light, or System) in private on-device storage so it opens the way you left it.
 
-**Notifications:** on Android 13 and newer, the app asks once if it may show a notification when you start playback so you can see the current sound, Play/Pause controls, and remaining sleep timer on your lock screen. If you decline, playback still works inside the app.
+**Lock-screen media controls:** while playing, the app uses Android's built-in media session to display the current sound, Play/Pause controls, and remaining sleep timer on your lock screen—without requesting any runtime permissions.
 
 ## Sharing
 

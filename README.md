@@ -56,8 +56,7 @@ Requires JDK 17 and Android SDK (API 36).
    ```
    *(Or copy `app-debug.apk` to your phone and install directly.)*
 2. Connect your JBL (or other Bluetooth speaker) and start a sound in **Hush**.
-3. Grant notification permission when prompted so lock-screen controls and countdown appear.
-4. **Verification checks**:
+3. **Verification checks**:
    - Lock the screen and close the app from recents — playback continues seamlessly overnight.
    - Verify the lock screen displays the sound name, Play/Pause control, and remaining timer (if set).
    - Turn off or disconnect the Bluetooth speaker — playback pauses immediately without jumping to the phone speaker.

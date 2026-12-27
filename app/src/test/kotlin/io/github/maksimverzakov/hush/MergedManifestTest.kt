@@ -34,7 +34,6 @@ class MergedManifestTest {
                 "android.permission.FOREGROUND_SERVICE",
                 "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
                 "android.permission.WAKE_LOCK",
-                "android.permission.POST_NOTIFICATIONS",
                 // AndroidX ContextCompat internal permission for non-exported dynamic receivers
                 "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
             ),

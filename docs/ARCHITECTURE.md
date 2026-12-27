@@ -12,7 +12,7 @@ The codebase enforces a strict separation between **pure-JVM testable core logic
 
 ```text
 app/src/main/kotlin/io/github/maksimverzakov/hush/
-├── MainActivity.kt                     # Edge-to-edge host, theme bar styling, optional Android 13+ notification prompt
+├── MainActivity.kt                     # Edge-to-edge host and dark system bar styling
 ├── model/
 │   ├── SoundType.kt                    # 5 v1 sounds (White noise, Brown noise, Fan, Rain, Womb)
 │   └── SleepTimerOption.kt             # ∞, 30:00, 1:00:00, 2:00:00, 4:00:00, 8:00:00 + 60s fade-out constant
