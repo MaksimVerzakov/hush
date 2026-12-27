@@ -25,6 +25,7 @@ import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -68,6 +69,7 @@ class HushPlaybackService : Service() {
     private lateinit var notificationManager: NotificationManager
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var preferences: HushPreferences
+    private lateinit var artworkRenderer: NotificationArtworkRenderer
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -85,6 +87,14 @@ class HushPlaybackService : Service() {
     private var isPlaying: Boolean = false
     private var lastNotifiedMinuteBucket: Long = -1L
     private var lastNotifiedInFadeWindow: Boolean = false
+
+    @VisibleForTesting
+    internal var lastPublishedMetadata: MediaMetadataCompat? = null
+        private set
+
+    @VisibleForTesting
+    internal var lastPublishedPlaybackState: PlaybackStateCompat? = null
+        private set
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -159,6 +169,7 @@ class HushPlaybackService : Service() {
         audioManager = getSystemService(AudioManager::class.java)
         notificationManager = getSystemService(NotificationManager::class.java)
         preferences = HushPreferences(this)
+        artworkRenderer = NotificationArtworkRenderer(this)
 
         val powerManager = getSystemService(PowerManager::class.java)
         wakeLock = powerManager.newWakeLock(
@@ -244,6 +255,10 @@ class HushPlaybackService : Service() {
                     }
             }
 
+            ACTION_PREVIOUS_SOUND -> stepSound(-1)
+
+            ACTION_NEXT_SOUND -> stepSound(1)
+
             ACTION_SELECT_TIMER -> {
                 intent.getStringExtra(EXTRA_TIMER)
                     ?.let { name -> SleepTimerOption.entries.firstOrNull { it.name == name } }
@@ -280,6 +295,7 @@ class HushPlaybackService : Service() {
         releaseWakeLock()
         mediaSession.isActive = false
         mediaSession.release()
+        artworkRenderer.clear()
         PlaybackRepository.isServiceActive = false
         PlaybackRepository.update { it.copy(isPlaying = false) }
         super.onDestroy()
@@ -302,6 +318,18 @@ class HushPlaybackService : Service() {
                 override fun onStop() {
                     resumeOnAudioFocusGain = false
                     stopPlaybackAndService()
+                }
+
+                override fun onSkipToPrevious() {
+                    stepSound(-1)
+                }
+
+                override fun onSkipToNext() {
+                    stepSound(1)
+                }
+
+                override fun onSeekTo(pos: Long) {
+                    handleSeekTo(pos)
                 }
             })
             setMediaButtonReceiver(
@@ -610,38 +638,80 @@ class HushPlaybackService : Service() {
         )
     }
 
-    private fun updateMediaSessionState() {
-        val soundTitle = getString(selectedSound.labelRes)
-        val statusSubtitle = buildTimerStatusText()
+    private fun stepSound(delta: Int) {
+        val nextSound = selectedSound.stepped(delta)
+        selectedSound = nextSound
+        synthesizer.setSound(nextSound)
+        preferences.saveSound(nextSound)
+        publishStateAndNotification()
+    }
 
-        val metadata = MediaMetadataCompat.Builder()
+    @VisibleForTesting
+    internal fun handleSeekTo(elapsedMs: Long) {
+        if (timerEngine.option == SleepTimerOption.ENDLESS) return
+        timerEngine.seekToElapsedMs(elapsedMs)
+        preferences.savePausedRemainingMs(
+            if (isPlaying) null else timerEngine.currentRemainingMs(),
+        )
+        synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
+        resetNotificationThrottle()
+        rescheduleTimerTick()
+        publishStateAndNotification()
+    }
+
+    private fun updateMediaSessionState() {
+        val soundTitle = getString(selectedSound.notificationLabelRes)
+        val statusSubtitle = buildTimerStatusText()
+        val artwork = artworkRenderer.getArtwork(selectedSound)
+        val totalDurationMs = timerEngine.totalDurationMs()
+        val elapsedMs = timerEngine.currentElapsedMs()
+
+        val metadataBuilder = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundTitle)
             .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, statusSubtitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, soundTitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, statusSubtitle)
-            .build()
+            .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artwork)
+        if (totalDurationMs != null) {
+            metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, totalDurationMs)
+        }
+        val metadata = metadataBuilder.build()
+        lastPublishedMetadata = metadata
         mediaSession.setMetadata(metadata)
 
+        var actions = PlaybackStateCompat.ACTION_PLAY or
+            PlaybackStateCompat.ACTION_PAUSE or
+            PlaybackStateCompat.ACTION_PLAY_PAUSE or
+            PlaybackStateCompat.ACTION_STOP or
+            PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+        if (totalDurationMs != null) {
+            actions = actions or PlaybackStateCompat.ACTION_SEEK_TO
+        }
+
         val playbackState = PlaybackStateCompat.Builder()
-            .setActions(
-                PlaybackStateCompat.ACTION_PLAY or
-                    PlaybackStateCompat.ACTION_PAUSE or
-                    PlaybackStateCompat.ACTION_PLAY_PAUSE or
-                    PlaybackStateCompat.ACTION_STOP,
-            )
+            .setActions(actions)
             .setState(
                 if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-                PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
+                elapsedMs ?: PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN,
                 if (isPlaying) 1f else 0f,
+                SystemClock.elapsedRealtime(),
             )
             .build()
+        lastPublishedPlaybackState = playbackState
         mediaSession.setPlaybackState(playbackState)
     }
 
     private fun buildNotification(): Notification {
-        val soundTitle = getString(selectedSound.labelRes)
+        val soundTitle = getString(selectedSound.notificationLabelRes)
         val statusSubtitle = buildTimerStatusText()
+        val artwork = artworkRenderer.getArtwork(selectedSound)
 
+        val previousAction = NotificationCompat.Action(
+            R.drawable.ic_skip_previous,
+            getString(R.string.action_previous_sound),
+            createServicePendingIntent(ACTION_PREVIOUS_SOUND, REQUEST_CODE_PREVIOUS),
+        )
         val toggleAction = if (isPlaying) {
             NotificationCompat.Action(
                 R.drawable.ic_pause,
@@ -655,9 +725,15 @@ class HushPlaybackService : Service() {
                 createServicePendingIntent(ACTION_PLAY, REQUEST_CODE_PLAY),
             )
         }
+        val nextAction = NotificationCompat.Action(
+            R.drawable.ic_skip_next,
+            getString(R.string.action_next_sound),
+            createServicePendingIntent(ACTION_NEXT_SOUND, REQUEST_CODE_NEXT),
+        )
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_hush)
+            .setLargeIcon(artwork)
             .setContentTitle(soundTitle)
             .setContentText(statusSubtitle)
             .setSubText(getString(R.string.app_name))
@@ -668,11 +744,13 @@ class HushPlaybackService : Service() {
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
+            .addAction(previousAction)
             .addAction(toggleAction)
+            .addAction(nextAction)
             .setStyle(
                 MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
-                    .setShowActionsInCompactView(0),
+                    .setShowActionsInCompactView(0, 1, 2),
             )
             .build()
     }
@@ -828,11 +906,15 @@ class HushPlaybackService : Service() {
         private const val REQUEST_CODE_PLAY = 101
         private const val REQUEST_CODE_PAUSE = 102
         private const val REQUEST_CODE_STOP = 103
+        private const val REQUEST_CODE_PREVIOUS = 104
+        private const val REQUEST_CODE_NEXT = 105
 
         const val ACTION_PLAY = "io.github.maksimverzakov.hush.action.PLAY"
         const val ACTION_PAUSE = "io.github.maksimverzakov.hush.action.PAUSE"
         const val ACTION_TOGGLE = "io.github.maksimverzakov.hush.action.TOGGLE"
         const val ACTION_SELECT_SOUND = "io.github.maksimverzakov.hush.action.SELECT_SOUND"
+        const val ACTION_PREVIOUS_SOUND = "io.github.maksimverzakov.hush.action.PREVIOUS_SOUND"
+        const val ACTION_NEXT_SOUND = "io.github.maksimverzakov.hush.action.NEXT_SOUND"
         const val ACTION_SELECT_TIMER = "io.github.maksimverzakov.hush.action.SELECT_TIMER"
         const val ACTION_STOP = "io.github.maksimverzakov.hush.action.STOP"
 

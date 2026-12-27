@@ -113,4 +113,40 @@ class SleepTimerEngineTest {
         nowMs += 19_000L
         assertEquals(1_700L, engine.currentRemainingSeconds())
     }
+
+    @Test
+    fun seekToElapsedMs_updatesRemainingTimeAndClampsSafely() {
+        var nowMs = 1_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        // Endless timer exposes no duration/elapsed and ignores seek
+        assertNull(engine.totalDurationMs())
+        assertNull(engine.currentElapsedMs())
+        engine.seekToElapsedMs(60_000L)
+        assertNull(engine.currentRemainingMs())
+
+        // 30-minute timer started
+        engine.selectOption(SleepTimerOption.THIRTY_MINUTES, currentlyPlaying = true)
+        assertEquals(1_800_000L, engine.totalDurationMs())
+        assertEquals(0L, engine.currentElapsedMs())
+
+        // Seek 10 minutes in -> 20 minutes remaining
+        engine.seekToElapsedMs(600_000L)
+        assertEquals(600_000L, engine.currentElapsedMs())
+        assertEquals(1_200L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        // Seek back to 0 -> full 30 minutes restored
+        engine.seekToElapsedMs(0L)
+        assertEquals(0L, engine.currentElapsedMs())
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+
+        // Seek to/past duration -> clamped to 1s remaining (smooth finish, no hard chop)
+        engine.seekToElapsedMs(2_000_000L)
+        assertEquals(1L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        nowMs += 1_000L
+        assertTrue(engine.isExpired())
+    }
 }
