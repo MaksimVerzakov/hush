@@ -161,7 +161,7 @@ fun HushScreen(
     }
 }
 
-@Preview(name = "Paused - Brown noise 30:00", showSystemUi = true)
+@Preview(name = "Paused mid-countdown - Brown 18:00", showSystemUi = true)
 @Composable
 private fun HushScreenPausedPreview() {
     HushTheme {
@@ -170,6 +170,7 @@ private fun HushScreenPausedPreview() {
                 selectedSound = SoundType.BROWN_NOISE,
                 isPlaying = false,
                 selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 1_080L,
             ),
             onSelectSound = {},
             onTogglePlayback = {},
