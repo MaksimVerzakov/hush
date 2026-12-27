@@ -111,7 +111,7 @@ Every reusable component in `app/src/main/kotlin/io/github/maksimverzakov/hush/u
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `SoundSegmentedBar` | Top Material 3 `SingleChoiceSegmentedButtonRow` with 5 single-select sound segments (`White`, `Brown`, `Fan`, `Rain`, `Womb`), each combining a bespoke 18dp icon and short label |
+| `SoundSegmentedBar` | Top Material 3 icon-only `SingleChoiceSegmentedButtonRow` with 5 single-select sound icons (`White noise`, `Brown noise`, `Fan`, `Rain`, `Womb`); full active sound title slides directionally below and supports horizontal swipe switching |
 | `SleepTimerWheel` | Inline 3-row vertical snap-scrolling wheel (`Endless`, `30 min`, `1 hour`, `2 hours`, `4 hours`, `8 hours`) over a centered tonal Material 3 highlight band, with tabular countdown / fade-out status underneath |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button in the bottom half of the screen, morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, `primary`) with a subtle low-luminance breathing halo while playing |
 

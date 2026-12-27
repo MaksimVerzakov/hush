@@ -3,7 +3,10 @@ package io.github.maksimverzakov.hush.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +28,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +79,10 @@ fun HushScreen(
     modifier: Modifier = Modifier,
 ) {
     val selectedSoundLabel = stringResource(uiState.selectedSound.labelRes)
+    val currentSound by rememberUpdatedState(uiState.selectedSound)
+    val currentOnSelectSound by rememberUpdatedState(onSelectSound)
+    val haptic = LocalHapticFeedback.current
+    val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,20 +120,51 @@ fun HushScreen(
                 )
 
                 // Middle: Active sound title + inline snap-scrolling timer wheel
+                // Supports horizontal swipe left/right to switch sounds without competing with vertical timer scroll
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1.1f),
+                        .weight(1.1f)
+                        .testTag("sound_swipe_area")
+                        .pointerInput(swipeThresholdPx) {
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDrag = 0f },
+                                onDragCancel = { totalDrag = 0f },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    totalDrag += dragAmount
+                                },
+                                onDragEnd = {
+                                    val sounds = SoundType.entries
+                                    val index = sounds.indexOf(currentSound)
+                                    val nextIndex = when {
+                                        totalDrag <= -swipeThresholdPx && index < sounds.lastIndex -> index + 1
+                                        totalDrag >= swipeThresholdPx && index > 0 -> index - 1
+                                        else -> index
+                                    }
+                                    if (nextIndex != index) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentOnSelectSound(sounds[nextIndex])
+                                    }
+                                    totalDrag = 0f
+                                },
+                            )
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     AnimatedContent(
-                        targetState = selectedSoundLabel,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        targetState = uiState.selectedSound,
+                        transitionSpec = {
+                            val forward = targetState.ordinal > initialState.ordinal
+                            val enter = slideInHorizontally { width -> if (forward) width / 4 else -width / 4 } + fadeIn()
+                            val exit = slideOutHorizontally { width -> if (forward) -width / 4 else width / 4 } + fadeOut()
+                            enter togetherWith exit
+                        },
                         label = "selectedSoundTitle",
-                    ) { soundName ->
+                    ) { sound ->
                         Text(
-                            text = soundName,
+                            text = stringResource(sound.labelRes),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

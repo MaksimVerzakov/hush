@@ -4,8 +4,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import io.github.maksimverzakov.hush.audio.service.PlaybackController
 import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
 import io.github.maksimverzakov.hush.model.SleepTimerOption
@@ -81,6 +85,23 @@ class HushScreenRobolectricTest {
         // Theme toggle cycles Dark -> Light
         composeRule.onNodeWithContentDescription("Switch appearance (current: Dark theme)").performClick()
         composeRule.onNodeWithContentDescription("Switch appearance (current: Light theme)").assertIsDisplayed()
+    }
+
+    @Test
+    fun horizontalSwipeSwitchesBetweenSounds() {
+        val viewModel = HushViewModel(FakeController())
+
+        composeRule.setContent {
+            HushTheme {
+                HushRoute(viewModel = viewModel)
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("White noise").assertIsSelected()
+        composeRule.onNodeWithTag("sound_swipe_area").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("Brown noise").assertIsSelected()
+        composeRule.onNodeWithTag("sound_swipe_area").performTouchInput { swipeRight() }
+        composeRule.onNodeWithContentDescription("White noise").assertIsSelected()
     }
 
     private class FakeController : PlaybackController {

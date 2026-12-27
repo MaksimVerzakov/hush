@@ -9,13 +9,6 @@
     <string name="sound_rain">Rain</string>
     <string name="sound_womb">Womb</string>
 
-    <!-- Short labels for top segmented control -->
-    <string name="sound_short_white">White</string>
-    <string name="sound_short_brown">Brown</string>
-    <string name="sound_short_fan">Fan</string>
-    <string name="sound_short_rain">Rain</string>
-    <string name="sound_short_womb">Womb</string>
-
     <!-- Playback controls -->
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
