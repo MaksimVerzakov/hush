@@ -11,7 +11,7 @@
 Hush is an **always-dark, ultra-minimalistic Material 3** sleep sound app designed for distraction-free bedside use in a dark room:
 - **Always-Dark Bedside Palette:** Deep velvety midnight slate (`#0E1116`) instead of harsh pure-black/pure-white contrast, paired with subtle tonal elevation (`#141820` → `#1A1F29` → `#222936`), soft off-white ink (`#E3E7EE`) to minimize dark-room halation, and a desaturated moonlit blue-slate accent (`#B8C9E2`). No theme switcher and no light mode.
 - **Zero Chrome:** No top header, no segmented bar, no bottom banners or helper prose. Everything lives cleanly in the center of the dark canvas: the circular sound carousel (`prev | icon + active | next`), the unified digital sleep timer directly underneath (`∞`, `30:00`, `1:00:00`… + only the next option faded below), and the morphing Play/Pause button right below it.
-- **2D Circular Gesture Ergonomics:** Swipe left/right anywhere on the screen to wrap circularly through the 5 sounds; swipe up/down anywhere to wrap circularly through timer durations. When Play is tapped, the selected duration (`30:00`) seamlessly begins counting down (`29:59`) in place.
+- **2D Circular Gesture Ergonomics:** Swipe left/right anywhere on the screen to wrap circularly through the 8 sounds; swipe up/down anywhere to wrap circularly through timer durations. When Play is tapped, the selected duration (`30:00`) seamlessly begins counting down (`29:59`) in place.
 
 ---
 
@@ -60,7 +60,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`White`, `Brown`, `Fan`, `Rain`, `Womb`) |
+| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`White`, `Pink`, `Brown`, `Womb`, `Rain`, `Fan`, `Car`, `Plane`) |
 | `headlineSmall` | Regular (400) | `22sp` | `26sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.45× hierarchy ratio) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Secondary title scale |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
@@ -76,7 +76,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 - **Centered Focal Composition:** `32dp` Icon → `8dp` → Sound title row (`prev | active | next`, `>= 48dp` row height, `0.52` preview alpha) → `8dp` → `SleepTimerDisplay` (active timer → `6dp` → next preview at `0.48` alpha inside a `>= 48dp` touch box) → `28dp` → `PlayPauseButton` (`144dp` glow frame around `96dp` button), centered inside the full-screen 2D swipe surface.
 - **Circular Motion & Direct Manipulation:**
   - Full-screen 2D swipe surface locks horizontal vs vertical axis after `12dp` slop and tracks the thumb with rubber-band damping (`SoundCarousel` horizontally up to `±52dp`, `SleepTimerDisplay` vertically up to `±32dp`), springing back cleanly on sub-threshold drags.
-  - `SoundCarousel`: `260ms` `FastOutSlowInEasing` full-width horizontal slide (with synced icon slide) respecting circular wrap-around direction (`Womb → White` slides forward cleanly). All 5 custom sound icons share a uniform `1.8dp` rounded stroke weight.
+  - `SoundCarousel`: `260ms` `FastOutSlowInEasing` full-width horizontal slide (with synced icon slide) respecting circular wrap-around direction (`Plane → White` slides forward cleanly). All 8 custom sound icons share a uniform `1.8dp` rounded stroke weight.
   - `SleepTimerDisplay`: `240ms` `FastOutSlowInEasing` vertical slide respecting circular wrap-around direction (`8:00:00 → ∞` slides upward cleanly); softly dims countdown ink during the final 60s fade-out.
   - `PlayPauseButton`: `320ms` circle (`48dp` radius) ↔ squircle (`28dp` radius) morph + crossfaded/scaled Play↔Pause glyph + feathered `4.2s` radial moonlight glow (`0.08`–`0.24` alpha while playing, softened during the final 60s fade-out).
 - **Touch Targets:** `PlayPauseButton` is `96dp`; adjacent sound/timer previews have `>= 48dp` accessible touch targets in addition to full-screen 2D swipe gestures.

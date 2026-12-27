@@ -275,3 +275,54 @@ private fun HushScreenPlayingPreview() {
         )
     }
 }
+
+@Preview(name = "Paused - Pink", showSystemUi = true)
+@Composable
+private fun HushScreenPinkPreview() {
+    HushTheme {
+        HushScreen(
+            uiState = HushUiState(
+                selectedSound = SoundType.PINK_NOISE,
+                isPlaying = false,
+                selectedTimer = SleepTimerOption.ENDLESS,
+            ),
+            onSelectSound = {},
+            onTogglePlayback = {},
+            onSelectTimer = {},
+        )
+    }
+}
+
+@Preview(name = "Paused - Car", showSystemUi = true)
+@Composable
+private fun HushScreenCarPreview() {
+    HushTheme {
+        HushScreen(
+            uiState = HushUiState(
+                selectedSound = SoundType.CAR,
+                isPlaying = false,
+                selectedTimer = SleepTimerOption.ENDLESS,
+            ),
+            onSelectSound = {},
+            onTogglePlayback = {},
+            onSelectTimer = {},
+        )
+    }
+}
+
+@Preview(name = "Paused - Plane", showSystemUi = true)
+@Composable
+private fun HushScreenPlanePreview() {
+    HushTheme {
+        HushScreen(
+            uiState = HushUiState(
+                selectedSound = SoundType.PLANE,
+                isPlaying = false,
+                selectedTimer = SleepTimerOption.ENDLESS,
+            ),
+            onSelectSound = {},
+            onTogglePlayback = {},
+            onSelectTimer = {},
+        )
+    }
+}

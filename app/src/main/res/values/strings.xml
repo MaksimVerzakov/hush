@@ -2,12 +2,15 @@
 <resources>
     <string name="app_name">Hush</string>
 
-    <!-- Sounds -->
+    <!-- Sounds (colored, organic/nature, mechanical) -->
     <string name="sound_white_noise">White</string>
+    <string name="sound_pink_noise">Pink</string>
     <string name="sound_brown_noise">Brown</string>
-    <string name="sound_fan">Fan</string>
-    <string name="sound_rain">Rain</string>
     <string name="sound_womb">Womb</string>
+    <string name="sound_rain">Rain</string>
+    <string name="sound_fan">Fan</string>
+    <string name="sound_car">Car</string>
+    <string name="sound_plane">Plane</string>
 
     <!-- Playback controls -->
     <string name="action_play">Play</string>

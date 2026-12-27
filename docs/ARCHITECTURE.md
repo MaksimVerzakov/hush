@@ -14,13 +14,13 @@ The codebase enforces a strict separation between **pure-JVM testable core logic
 app/src/main/kotlin/io/github/maksimverzakov/hush/
 ├── MainActivity.kt                     # Edge-to-edge host and dark system bar styling
 ├── model/
-│   ├── SoundType.kt                    # 5 v1 sounds (White noise, Brown noise, Fan, Rain, Womb)
+│   ├── SoundType.kt                    # 8 sounds ordered by type: White, Pink, Brown, Womb, Rain, Fan, Car, Plane
 │   └── SleepTimerOption.kt             # ∞, 30:00, 1:00:00, 2:00:00, 4:00:00, 8:00:00 + 60s fade-out constant
 ├── audio/
 │   ├── dsp/                            # Pure Kotlin, zero Android imports, zero hot-path allocations
 │   │   ├── FastRandom.kt               # Allocation-free xorshift64* PRNG (2^64 - 1 period)
 │   │   ├── DspFilters.kt               # OnePoleLowPass, OnePoleHighPass, BiquadFilter, PinkNoiseFilter, softClip
-│   │   ├── SoundGenerators.kt          # Procedural NoiseGenerator implementations for all 5 sounds
+│   │   ├── SoundGenerators.kt          # Procedural NoiseGenerator implementations for all 8 sounds
 │   │   └── SleepSoundSynthesizer.kt    # Stereo coordinator: cosine start/stop ramps, 150ms crossfade, fade-out & ducking
 │   ├── timer/
 │   │   └── SleepTimerEngine.kt         # Monotonic-clock countdown + 1-minute cosine fade-out state machine
@@ -51,12 +51,15 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 ### A. Procedural Stereo DSP Engine (`audio/dsp/`)
 - **44.1 kHz Stereo PCM16** (`44,100` Hz for universal Bluetooth A2DP compatibility without resampling artifacts).
 - Each active sound instantiates two independent `NoiseGenerator` instances (left and right channels with distinct PRNG seeds) for wide, natural stereo decorrelation that still sums cleanly to mono.
-- **5 Sound Recipes (v1):**
+- **8 Sound Recipes (ordered by type — colored, organic/nature, mechanical):**
   - **White noise:** flat random spectrum with gentle 10 kHz low-pass + 40 Hz DC block.
-  - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + 28 Hz DC block + 1.1 kHz warm roll-off.
-  - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
-  - **Rain:** distant warm rain wash + gust-modulated pink rain curtain + stochastic filtered-noise micro-bursts for organic raindrop patter (zero tonal sine pings).
+  - **Pink noise:** Paul Kellet 7-stage `-3 dB/oct` filter with warm 7.5 kHz low-pass + 35 Hz DC block.
+  - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + warm low-mid speaker body + 38 Hz DC block + 1.05 kHz warm roll-off.
   - **Womb:** 2-stage low-pass muffled fluid cocoon + gentle ~66 BPM lub-dub muffled thump and arterial blood-flow swoosh.
+  - **Rain:** distant warm rain wash + gust-modulated pink rain curtain + stochastic filtered-noise micro-bursts for organic raindrop patter (zero tonal sine pings).
+  - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
+  - **Car:** enclosed highway tire-on-asphalt road roar with slow pavement undulation + subdued ~76 Hz cruising engine purr with gentle road-grade drift + soft sealed-window wind hush.
+  - **Plane:** broad pressurized cabin airflow and fuselage slipstream + steady twin-engine ~92 Hz fuselage drone with subtle beat shimmer + warm pressurized cabin floor.
 - **Click-Free Transitions:**
   - Start/resume: ~120 ms raised-cosine play envelope ramp starting from exact zero.
   - Stop/pause: smooth ~90 ms cosine `AudioTrack.setVolume()` mixer ramp to exact zero + 20 ms settle margin before `pause()`/`flush()` so buffered low-frequency waves (such as Womb) are never hard-chopped mid-cycle.

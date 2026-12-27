@@ -12,7 +12,7 @@ import org.junit.Test
 class SleepSoundSynthesizerTest {
 
     @Test
-    fun allSixSounds_generateBoundedNonSilentGaplessStereoAudio() {
+    fun allEightSounds_generateBoundedNonSilentGaplessStereoAudio() {
         val sampleRate = 44_100
         val chunkFrames = 2_048
         val buffer = FloatArray(chunkFrames * 2)
@@ -64,19 +64,30 @@ class SleepSoundSynthesizerTest {
     }
 
     @Test
-    fun spectralCharacter_whiteNoiseIsBrighterThanBrownAndWomb() {
+    fun spectralCharacter_coloredAndMechanicalSoundsHaveDistinctBrightness() {
         val whiteZcr = measureZeroCrossingRate(SoundType.WHITE_NOISE)
-        val rainZcr = measureZeroCrossingRate(SoundType.RAIN)
+        val pinkZcr = measureZeroCrossingRate(SoundType.PINK_NOISE)
         val brownZcr = measureZeroCrossingRate(SoundType.BROWN_NOISE)
+        val rainZcr = measureZeroCrossingRate(SoundType.RAIN)
         val wombZcr = measureZeroCrossingRate(SoundType.WOMB)
+        val carZcr = measureZeroCrossingRate(SoundType.CAR)
+        val planeZcr = measureZeroCrossingRate(SoundType.PLANE)
 
         assertTrue(
-            "Expected white noise ($whiteZcr) to have higher ZCR than brown noise ($brownZcr)",
-            whiteZcr > brownZcr * 3.0,
+            "Expected white noise ($whiteZcr) to be brighter than pink noise ($pinkZcr)",
+            whiteZcr > pinkZcr * 1.4,
+        )
+        assertTrue(
+            "Expected pink noise ($pinkZcr) to be brighter than brown noise ($brownZcr)",
+            pinkZcr > brownZcr * 2.0,
         )
         assertTrue(
             "Expected rain ($rainZcr) to have higher ZCR than womb ($wombZcr)",
             rainZcr > wombZcr * 2.5,
+        )
+        assertTrue(
+            "Expected plane cabin ($planeZcr) to be airier/brighter than car cabin ($carZcr)",
+            planeZcr > carZcr * 1.2,
         )
     }
 
@@ -203,7 +214,7 @@ class SleepSoundSynthesizerTest {
     }
 
     @Test
-    fun allFiveSounds_areLeveledWithin3DbAWeightedAndAudibleAbove100Hz() {
+    fun allEightSounds_areLeveledWithin3DbAWeightedAndAudibleAbove100Hz() {
         val sampleRate = 44_100
         val warmupFrames = sampleRate / 2
         val measureFrames = sampleRate * 3 // ~3 seconds (3+ womb cardiac cycles)
@@ -252,7 +263,7 @@ class SleepSoundSynthesizerTest {
         val spreadText = "%.1f".format(spreadDb)
 
         assertTrue(
-            "Expected all 5 sounds within 3.0 dB A-weighted spread (got $spreadText dB): $summary",
+            "Expected all 8 sounds within 3.0 dB A-weighted spread (got $spreadText dB): $summary",
             spreadDb <= 3.0,
         )
         highEnergyRatioBySound.forEach { (sound, ratio) ->
