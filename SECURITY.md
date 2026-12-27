@@ -10,7 +10,7 @@ Hush is a free, offline sleep sound app often used overnight near a sleeping bab
 
 - **No Internet Permission:** The Android app MUST NOT declare `android.permission.INTERNET` or `android.permission.ACCESS_NETWORK_STATE`, including transitively through any library dependency.
 - **Zero Data Collection:** Zero analytics, crash-reporting SDKs, ad networks, in-app purchases, accounts, or external API calls. All procedural audio synthesis and sleep-timer logic run **100% locally on-device**.
-- **No Cloud Backup:** `android:allowBackup="false"` is set in `AndroidManifest.xml` so even minimal local preferences (last selected sound and theme) stay strictly on the device.
+- **No Cloud Backup:** `android:allowBackup="false"` is set in `AndroidManifest.xml` so even minimal local preferences (last selected sound, timer preset, and paused remaining time) stay strictly on the device.
 - **Play Data Safety Alignment:** This invariant directly backs our Google Play Data Safety declaration (*"No data collected, no data shared"*). Before merging any dependency or manifest change, audit the merged release manifest:
   ```bash
   ./gradlew assembleRelease
@@ -39,7 +39,7 @@ The built app declares only the minimum permissions required for reliable overni
 
 - **No Speaker Jump on Disconnect:** `HushPlaybackService` MUST register `AudioManager.ACTION_AUDIO_BECOMING_NOISY` (with `ContextCompat.RECEIVER_NOT_EXPORTED`) whenever playback is active. When a Bluetooth speaker (e.g., JBL) disconnects or powers off, playback MUST pause and flush `AudioTrack` **immediately** so noise never blasts out of the phone's built-in speaker.
 - **Audio Focus Compliance:** Pause cleanly on `AUDIOFOCUS_LOSS` and `AUDIOFOCUS_LOSS_TRANSIENT` (e.g., incoming phone call), and duck gently on `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`. Never silently override system volume or force volume upward.
-- **Baby-Volume Reminder:** Preserve the on-screen reminder (*"Keep volume low near a baby"*) and avoid any sudden clicks, pops, or full-scale spikes on start, pause, or sound switching.
+- **Baby-Volume & Click-Free Safety:** Preserve the safe-volume guidance in [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md) and store listing copy (without cluttering the dark bedside canvas per [`DESIGN.md`](./DESIGN.md)), and avoid any sudden clicks, pops, or full-scale spikes on start, pause, or sound switching.
 
 ---
 

@@ -79,12 +79,13 @@ class ServicePlaybackController(context: Context) : PlaybackController {
     private val preferences = HushPreferences(appContext)
 
     init {
-        // Fresh app launch while idle starts on Endless (∞) while remembering last selected sound.
-        // Active or lock-screen-resumed sessions keep their exact service/persisted timer state.
+        // Restore last selected sound, timer preset, and any unfinished paused countdown
+        // so fresh idle launches match lock-screen/Bluetooth resume with zero drift.
+        // After a timer expires cleanly, pausedRemainingMs is null, so the preset starts fresh.
         PlaybackRepository.initializeFromPreferencesIfIdle(
             sound = preferences.loadSound(),
-            timer = SleepTimerOption.ENDLESS,
-            pausedRemainingMs = null,
+            timer = preferences.loadTimerOption(),
+            pausedRemainingMs = preferences.loadPausedRemainingMs(),
         )
     }
 

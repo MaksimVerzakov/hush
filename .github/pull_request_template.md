@@ -8,15 +8,17 @@ For visual UI changes:
    android-cli preview render --build-working-dir <dir>/app --fqn <PreviewFqn> --output <out>
 2. Upload to pr-assets:
    node scripts/upload-pr-screenshots.mjs <pr-number> before-<name>.png=... after-<name>.png=...
-3. Embed below using identical `width="260"` on both `<img>` tags so Before/After columns match visually.
+3. Embed below in 2-column `| Before | After |` tables (one per state with `### <State>` headings) using identical `width="260"` on every `<img>` tag so both columns align 50/50 on mobile and desktop GitHub.
 
 If this PR touches UI files with NO visual changes (e.g. haptics, TalkBack semantics, click/gesture logic), check the box below instead of uploading identical screenshots:
 -->
 - [ ] No visual changes *(reason: )*
 
-| Screen | Before (`main`) | After (PR) |
-| --- | :---: | :---: |
-| Main | <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/before-main.png?raw=true" width="260" />` --> | <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/after-main.png?raw=true" width="260" />` --> |
+### Main
+
+| Before | After |
+| :---: | :---: |
+| <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/before-main.png?raw=true" width="260" />` --> | <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/after-main.png?raw=true" width="260" />` --> |
 
 ## Verification
 <!-- Exact commands run and results -->

@@ -12,17 +12,17 @@ The app has no internet permission and contains no ads, in-app purchases, accoun
 
 **Audio playback:** the app generates all sleep sounds directly on your phone and plays them through your phone or a connected Bluetooth speaker. It does not record audio or access your microphone.
 
-**Settings:** the app remembers your last selected sound and appearance mode (Dark, Light, or System) in private on-device storage so it opens the way you left it.
+**Settings:** the app remembers your last selected sound, sleep timer preset, and paused remaining countdown in private on-device storage so it opens the way you left it.
 
 **Lock-screen media controls:** while playing, the app uses Android's built-in media session to display the current sound, Play/Pause controls, and remaining sleep timer on your lock screen—without requesting any runtime permissions.
 
 ## Sharing
 
-The app does not send, share, or sell any data to anyone. Android cloud backup is disabled for the app (`allowBackup="false"`), so even your saved theme and last sound stay only on your device.
+The app does not send, share, or sell any data to anyone. Android cloud backup is disabled for the app (`allowBackup="false"`), so even your saved sound and timer preferences stay only on your device.
 
 ## How long data is kept
 
-Your saved sound and theme preference stay on your phone until you clear the app's storage in Android settings or uninstall the app.
+Your saved sound and timer preferences stay on your phone until you clear the app's storage in Android settings or uninstall the app.
 
 ## Children
 
