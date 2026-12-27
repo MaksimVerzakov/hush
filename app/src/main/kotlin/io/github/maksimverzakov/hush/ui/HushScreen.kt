@@ -218,7 +218,7 @@ fun HushScreen(
                 },
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Paired beneath sound title: active timer (or countdown) + faded next below
             SleepTimerDisplay(

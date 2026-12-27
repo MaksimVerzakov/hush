@@ -61,7 +61,7 @@ private const val MAX_ROTATION_DEGREES = 7.0f
 fun MorphingSoundIcon(
     soundType: SoundType,
     modifier: Modifier = Modifier,
-    size: Dp = 32.dp,
+    size: Dp = 40.dp,
     tint: Color = MaterialTheme.colorScheme.primary,
     dragFraction: () -> Float = { 0f },
 ) {
@@ -166,7 +166,7 @@ internal fun MorphingSoundIconFrame(
     toSound: SoundType,
     progress: Float,
     modifier: Modifier = Modifier,
-    size: Dp = 32.dp,
+    size: Dp = 40.dp,
     tint: Color = MaterialTheme.colorScheme.primary,
     direction: Float = 1f,
 ) {

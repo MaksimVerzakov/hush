@@ -60,11 +60,11 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`White`, `Pink`, `Brown`, `Womb`, `Rain`, `Fan`, `Car`, `Plane`) |
-| `headlineSmall` | Regular (400) | `22sp` | `26sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.45× hierarchy ratio) |
+| `headlineMedium` | Regular (400) | `38sp` | `44sp` | `-0.5sp` | Active sound title (`White`, `Pink`, `Brown`, `Womb`, `Rain`, `Fan`, `Car`, `Plane`) |
+| `headlineSmall` | Regular (400) | `26sp` | `32sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.46× hierarchy ratio) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Secondary title scale |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
-| `bodyMedium` | Regular (400) | `14sp` | `20sp` | `0.2sp` | Faded prev/next sound previews and faded next timer preview below |
+| `bodyMedium` | Regular (400) | `16sp` | `22sp` | `0.2sp` | Faded prev/next sound previews and faded next timer preview below |
 | `bodySmall` | Regular (400) | `12sp` | `16sp` | `0.3sp` | Small captions |
 | `labelLarge` | Medium (500) | `14sp` | `20sp` | `0.1sp` | Controls |
 | `labelMedium` | Medium (500) | `12sp` | `16sp` | `0.4sp` | Compact labels |
@@ -73,7 +73,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 ## 5. Geometry, Spacing & Motion
 
-- **Centered Focal Composition:** `32dp` Icon → `8dp` → Sound title row (`prev | active | next`, `>= 48dp` row height, `0.52` preview alpha) → `8dp` → `SleepTimerDisplay` (active timer → `6dp` → next preview at `0.48` alpha inside a `>= 48dp` touch box) → `28dp` → `PlayPauseButton` (`144dp` glow frame around `96dp` button), centered inside the full-screen 2D swipe surface.
+- **Centered Focal Composition:** `40dp` Icon → `12dp` → Sound title row (`prev | active | next`, `>= 56dp` row height, `0.52` preview alpha) → `12dp` → `SleepTimerDisplay` (active timer → `8dp` → next preview at `0.48` alpha inside a `>= 52dp` touch box) → `28dp` → `PlayPauseButton` (`144dp` glow frame around `96dp` button), centered inside the full-screen 2D swipe surface.
 - **Circular Motion & Direct Manipulation:**
   - Full-screen 2D swipe surface locks horizontal vs vertical axis after `12dp` slop and tracks the thumb with rubber-band damping (`SoundCarousel`'s title row horizontally up to `±52dp` while its top icon stays stationary, `SleepTimerDisplay` vertically up to `±32dp`), springing back cleanly on sub-threshold drags.
   - `SoundCarousel`: stationary centered `MorphingSoundIcon` with smart optimal anti-twist 4-stroke silhouette morphing, directional accent trim choreography, live thumb-scrubbing during horizontal drags, and spring settle (`dampingRatio = 0.80`, `stiffness = 340`) with a subtle midpoint breath and directional rotation whisper; `260ms` `FastOutSlowInEasing` full-width horizontal slide on the title row respecting circular wrap-around direction (`Plane → White` slides forward cleanly). All 8 custom sound icons share a uniform `1.8dp` rounded stroke weight.
@@ -89,8 +89,8 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `MorphingSoundIcon` | Stationary `32dp` pure-Compose smart vector morphing icon: optimal anti-twist 4-stroke silhouette morphing, directional trim-path accents, live thumb-scrubbing on horizontal drag, and expressive spring settle with zero external dependencies |
-| `SoundCarousel` | Circular sound picker centered on screen: stationary `MorphingSoundIcon` (`32dp`) stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
+| `MorphingSoundIcon` | Stationary `40dp` pure-Compose smart vector morphing icon: optimal anti-twist 4-stroke silhouette morphing, directional trim-path accents, live thumb-scrubbing on horizontal drag, and expressive spring settle with zero external dependencies |
+| `SoundCarousel` | Circular sound picker centered on screen: stationary `MorphingSoundIcon` (`40dp`) stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
 | `SleepTimerDisplay` | Borderless digital timer directly below `SoundCarousel` (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`) that seamlessly becomes the live tabular countdown (`29:59`) on Play, with ONLY the next circular option faded below |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, low-glare `primaryContainer` + subtle `primary` hairline border) with a crossfaded Play/Pause glyph and feathered radial breathing glow while playing |
 

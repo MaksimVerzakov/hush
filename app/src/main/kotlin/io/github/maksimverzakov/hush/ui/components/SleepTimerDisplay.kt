@@ -130,10 +130,10 @@ fun SleepTimerDisplay(
                 },
             )
 
-            // Next option preview below ONLY (smaller, faded, >= 48dp accessible touch target)
+            // Next option preview below ONLY (smaller, faded, >= 52dp accessible touch target)
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
+                    .defaultMinSize(minWidth = 88.dp, minHeight = 52.dp)
                     .semantics {
                         contentDescription = nextOptionDescription
                     }
@@ -146,7 +146,7 @@ fun SleepTimerDisplay(
                             onSelectTimer(nextOption)
                         },
                     )
-                    .padding(top = 6.dp, start = 24.dp, end = 24.dp),
+                    .padding(top = 8.dp, start = 24.dp, end = 24.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Text(
