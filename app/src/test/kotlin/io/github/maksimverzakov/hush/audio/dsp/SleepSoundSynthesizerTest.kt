@@ -2,6 +2,7 @@ package io.github.maksimverzakov.hush.audio.dsp
 
 import io.github.maksimverzakov.hush.model.SoundType
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -199,6 +200,91 @@ class SleepSoundSynthesizerTest {
             "Expected Womb lub-dub window RMS ($beatRms) to clearly exceed rest phase RMS ($restRms)",
             beatRms > restRms * 1.35,
         )
+    }
+
+    @Test
+    fun allFiveSounds_areLeveledWithin3DbAWeightedAndAudibleAbove100Hz() {
+        val sampleRate = 44_100
+        val warmupFrames = sampleRate / 2
+        val measureFrames = sampleRate * 3 // ~3 seconds (3+ womb cardiac cycles)
+        val buf = FloatArray(measureFrames * 2)
+
+        val loudnessBySound = mutableMapOf<SoundType, Double>()
+        val highEnergyRatioBySound = mutableMapOf<SoundType, Double>()
+
+        SoundType.entries.forEach { sound ->
+            val synth = SleepSoundSynthesizer(sampleRate = sampleRate, initialSound = sound)
+            synth.setPlaying(true)
+            synth.renderStereo(FloatArray(warmupFrames * 2), warmupFrames)
+            synth.renderStereo(buf, measureFrames)
+
+            val aWeight = AWeightingFilter(sampleRate)
+            val hp100 = BiquadFilter(sampleRate).configureHighPass(cutoffHz = 100f, q = 0.7071f)
+
+            var weightedSq = 0.0
+            var totalSq = 0.0
+            var above100Sq = 0.0
+
+            for (frame in 0 until measureFrames) {
+                val mono = (buf[frame * 2] + buf[frame * 2 + 1]) * 0.5f
+                val aw = aWeight.process(mono)
+                val hi = hp100.process(mono)
+                weightedSq += aw * aw
+                totalSq += mono * mono
+                above100Sq += hi * hi
+            }
+
+            val rmsWeighted = sqrt(weightedSq / measureFrames).coerceAtLeast(1e-9)
+            val dbA = 20.0 * log10(rmsWeighted)
+            val ratioAbove100 = if (totalSq > 0.0) above100Sq / totalSq else 0.0
+
+            loudnessBySound[sound] = dbA
+            highEnergyRatioBySound[sound] = ratioAbove100
+        }
+
+        val minDb = loudnessBySound.values.min()
+        val maxDb = loudnessBySound.values.max()
+        val spreadDb = maxDb - minDb
+        val summary = loudnessBySound.entries.joinToString { (sound, db) ->
+            val pct = (highEnergyRatioBySound[sound]!! * 100.0).toInt()
+            "${sound.name}=%.1f dBA (%d%% >100Hz)".format(db, pct)
+        }
+        val spreadText = "%.1f".format(spreadDb)
+
+        assertTrue(
+            "Expected all 5 sounds within 3.0 dB A-weighted spread (got $spreadText dB): $summary",
+            spreadDb <= 3.0,
+        )
+        highEnergyRatioBySound.forEach { (sound, ratio) ->
+            assertTrue(
+                "Expected $sound to have >= 35% energy above 100 Hz for small speakers ($summary)",
+                ratio >= 0.35,
+            )
+        }
+    }
+
+    /**
+     * IEC 61672 A-weighting cascade (4 high-pass poles + 2 low-pass poles normalized to 0 dB at 1 kHz).
+     */
+    private class AWeightingFilter(sampleRate: Int) {
+        private val hp1 = OnePoleHighPass(sampleRate, cutoffHz = 20.6f)
+        private val hp2 = OnePoleHighPass(sampleRate, cutoffHz = 20.6f)
+        private val hp3 = OnePoleHighPass(sampleRate, cutoffHz = 107.7f)
+        private val hp4 = OnePoleHighPass(sampleRate, cutoffHz = 737.9f)
+        private val lp1 = OnePoleLowPass(sampleRate, cutoffHz = 12_194f)
+        private val lp2 = OnePoleLowPass(sampleRate, cutoffHz = 12_194f)
+        // Unity gain calibration at 1 kHz (compensates cascade attenuation at 1 kHz)
+        private val gainAt1kHz = 1.2589f
+
+        fun process(x: Float): Float {
+            var y = hp1.process(x)
+            y = hp2.process(y)
+            y = hp3.process(y)
+            y = hp4.process(y)
+            y = lp1.process(y)
+            y = lp2.process(y)
+            return y * gainAt1kHz
+        }
     }
 
     private fun measureZeroCrossingRate(sound: SoundType): Double {

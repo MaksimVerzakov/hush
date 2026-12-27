@@ -29,6 +29,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media.app.NotificationCompat.MediaStyle
+import androidx.media.session.MediaButtonReceiver
 import io.github.maksimverzakov.hush.MainActivity
 import io.github.maksimverzakov.hush.R
 import io.github.maksimverzakov.hush.audio.dsp.SleepSoundSynthesizer
@@ -38,6 +39,7 @@ import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.formatRemainingTime
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 
 /**
@@ -46,12 +48,15 @@ import kotlin.math.cos
  * Responsibilities:
  * - Synthesizes and streams continuous, gapless stereo audio via [AudioTrack] on a dedicated
  *   audio-priority thread with a [PowerManager.PARTIAL_WAKE_LOCK] held only while playing.
- * - Immediately silences and pauses playback when [AudioManager.ACTION_AUDIO_BECOMING_NOISY]
+ * - Immediately mutes and pauses playback when [AudioManager.ACTION_AUDIO_BECOMING_NOISY]
  *   fires (e.g., Bluetooth speaker disconnects) so sound never jumps to the phone speaker.
- * - Runs a monotonic [SleepTimerEngine] with a 1-minute fade-out that stays accurate with the
- *   screen locked or app closed.
- * - Publishes lock-screen media controls and remaining timer readout via [MediaSessionCompat]
- *   and a [MediaStyle] foreground notification.
+ * - Keeps audio focus across transient interruptions (`AUDIOFOCUS_LOSS_TRANSIENT`, such as
+ *   phone calls) and automatically resumes playback on `AUDIOFOCUS_GAIN`.
+ * - Persists selected sound, timer choice, and paused remaining milliseconds via
+ *   [HushPreferences] so resuming from the lock screen or a Bluetooth speaker button
+ *   restores the exact session even after a long pause or process restart.
+ * - Throttles lock-screen notification updates to once per minute while > 60s remain and
+ *   switches to 1-second updates during the final 1-minute fade-out.
  */
 class HushPlaybackService : Service() {
 
@@ -66,6 +71,8 @@ class HushPlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var audioFocusRequest: AudioFocusRequest? = null
+    private var hasAudioFocus: Boolean = false
+    private var resumeOnAudioFocusGain: Boolean = false
     private var noisyReceiverRegistered: Boolean = false
     private var isInForeground: Boolean = false
 
@@ -76,11 +83,14 @@ class HushPlaybackService : Service() {
 
     private var selectedSound: SoundType = SoundType.WHITE_NOISE
     private var isPlaying: Boolean = false
+    private var lastNotifiedMinuteBucket: Long = -1L
+    private var lastNotifiedInFadeWindow: Boolean = false
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && isPlaying) {
-                // Bluetooth speaker disconnected: silence immediately so noise never jumps to phone
+                // Bluetooth speaker disconnected: mute immediately so noise never jumps to phone
+                resumeOnAudioFocusGain = false
                 pausePlayback(immediateSilence = true)
             }
         }
@@ -88,18 +98,34 @@ class HushPlaybackService : Service() {
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         when (focusChange) {
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-            -> {
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                resumeOnAudioFocusGain = false
                 if (isPlaying) {
-                    pausePlayback(immediateSilence = false)
+                    pausePlayback(immediateSilence = false, keepAudioFocus = false)
+                } else {
+                    abandonAudioFocus()
                 }
             }
+
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (isPlaying) {
+                    // Keep our place in Android's audio focus queue so we resume when the interruption ends
+                    resumeOnAudioFocusGain = true
+                    pausePlayback(immediateSilence = false, keepAudioFocus = true)
+                }
+            }
+
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 synthesizer.setDuckingGain(DUCKING_GAIN)
             }
+
             AudioManager.AUDIOFOCUS_GAIN -> {
                 synthesizer.setDuckingGain(1f)
+                if (resumeOnAudioFocusGain && !isPlaying) {
+                    resumeOnAudioFocusGain = false
+                    promoteToForeground()
+                    startPlayback(requestFocus = false)
+                }
             }
         }
     }
@@ -112,7 +138,17 @@ class HushPlaybackService : Service() {
                 return
             }
             if (timerEngine.option != SleepTimerOption.ENDLESS) {
-                publishStateAndNotification()
+                publishStateOnly()
+                val remSec = timerEngine.currentRemainingSeconds()
+                if (remSec != null) {
+                    val inFadeWindow = remSec <= SleepTimerOption.FADE_OUT_DURATION_SECONDS
+                    val minuteBucket = ceil(remSec / 60.0).toLong()
+                    if (inFadeWindow || minuteBucket != lastNotifiedMinuteBucket || lastNotifiedInFadeWindow != inFadeWindow) {
+                        lastNotifiedMinuteBucket = minuteBucket
+                        lastNotifiedInFadeWindow = inFadeWindow
+                        updateMediaSessionAndNotification()
+                    }
+                }
                 mainHandler.postDelayed(this, TIMER_UI_TICK_MS)
             }
         }
@@ -132,19 +168,30 @@ class HushPlaybackService : Service() {
             setReferenceCounted(false)
         }
 
-        val currentSnapshot = PlaybackRepository.snapshot.value
-        selectedSound = currentSnapshot.selectedSound
+        // Always restore persisted sound, timer option, and paused remaining time so Play
+        // brings back the exact session even after Android kills a paused process.
+        selectedSound = preferences.loadSound()
         synthesizer.setSound(selectedSound)
-        if (currentSnapshot.selectedTimer != SleepTimerOption.ENDLESS) {
-            timerEngine.selectOption(currentSnapshot.selectedTimer, currentlyPlaying = false)
-        }
+        val savedTimer = preferences.loadTimerOption()
+        val savedRemainingMs = preferences.loadPausedRemainingMs()
+        timerEngine.restore(savedTimer, savedRemainingMs)
 
         createNotificationChannel()
         initMediaSession()
         PlaybackRepository.isServiceActive = true
+        publishStateOnly()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == Intent.ACTION_MEDIA_BUTTON) {
+            // MediaButtonReceiver starts this service via startForegroundService on API 26+
+            if (!isInForeground) {
+                promoteToForeground()
+            }
+            MediaButtonReceiver.handleIntent(mediaSession, intent)
+            return START_NOT_STICKY
+        }
+
         when (intent?.action) {
             ACTION_PLAY -> {
                 intent.getStringExtra(EXTRA_SOUND)
@@ -160,24 +207,29 @@ class HushPlaybackService : Service() {
                     ?.let { incomingTimer ->
                         if (incomingTimer != timerEngine.option) {
                             timerEngine.selectOption(incomingTimer, currentlyPlaying = false)
+                            preferences.saveTimerOption(incomingTimer)
+                            preferences.savePausedRemainingMs(null)
                         }
                     }
 
                 // Always enter foreground promptly when started via startForegroundService
+                resumeOnAudioFocusGain = false
                 promoteToForeground()
-                startPlayback()
+                startPlayback(requestFocus = true)
             }
 
             ACTION_PAUSE -> {
-                pausePlayback(immediateSilence = false)
+                resumeOnAudioFocusGain = false
+                pausePlayback(immediateSilence = false, keepAudioFocus = false)
             }
 
             ACTION_TOGGLE -> {
+                resumeOnAudioFocusGain = false
                 if (isPlaying) {
-                    pausePlayback(immediateSilence = false)
+                    pausePlayback(immediateSilence = false, keepAudioFocus = false)
                 } else {
                     promoteToForeground()
-                    startPlayback()
+                    startPlayback(requestFocus = true)
                 }
             }
 
@@ -197,13 +249,17 @@ class HushPlaybackService : Service() {
                     ?.let { name -> SleepTimerOption.entries.firstOrNull { it.name == name } }
                     ?.let { newTimer ->
                         timerEngine.selectOption(newTimer, currentlyPlaying = isPlaying)
+                        preferences.saveTimerOption(newTimer)
+                        preferences.savePausedRemainingMs(if (isPlaying) null else timerEngine.currentRemainingMs())
                         synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
+                        resetNotificationThrottle()
                         rescheduleTimerTick()
                         publishStateAndNotification()
                     }
             }
 
             ACTION_STOP -> {
+                resumeOnAudioFocusGain = false
                 stopPlaybackAndService()
             }
         }
@@ -214,6 +270,10 @@ class HushPlaybackService : Service() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(timerUiTickRunnable)
+        if (isPlaying) {
+            timerEngine.onPlaybackPaused()
+            preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
+        }
         unregisterNoisyReceiver()
         stopAudioThread(immediateSilence = true)
         abandonAudioFocus()
@@ -229,31 +289,44 @@ class HushPlaybackService : Service() {
         mediaSession = MediaSessionCompat(this, MEDIA_SESSION_TAG).apply {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() {
+                    resumeOnAudioFocusGain = false
                     promoteToForeground()
-                    startPlayback()
+                    startPlayback(requestFocus = true)
                 }
 
                 override fun onPause() {
-                    pausePlayback(immediateSilence = false)
+                    resumeOnAudioFocusGain = false
+                    pausePlayback(immediateSilence = false, keepAudioFocus = false)
                 }
 
                 override fun onStop() {
+                    resumeOnAudioFocusGain = false
                     stopPlaybackAndService()
                 }
             })
+            setMediaButtonReceiver(
+                MediaButtonReceiver.buildMediaButtonPendingIntent(
+                    this@HushPlaybackService,
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE,
+                ),
+            )
             setSessionActivity(createOpenAppPendingIntent())
         }
     }
 
-    private fun startPlayback() {
+    private fun startPlayback(requestFocus: Boolean) {
         if (isPlaying) {
             publishStateAndNotification()
             return
         }
 
-        if (!requestAudioFocus()) {
-            // Audio focus denied (e.g. active phone call); cleanly exit foreground
-            stopPlaybackAndService()
+        if (requestFocus && !hasAudioFocus && !requestAudioFocus()) {
+            // Audio focus denied (e.g. active phone call); stay paused cleanly without lying about state
+            if (isInForeground) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+                isInForeground = false
+            }
+            publishStateAndNotification()
             return
         }
 
@@ -271,19 +344,23 @@ class HushPlaybackService : Service() {
         mediaSession.isActive = true
 
         startAudioThread()
+        resetNotificationThrottle()
         rescheduleTimerTick()
         promoteToForeground()
         publishStateAndNotification()
     }
 
-    private fun pausePlayback(immediateSilence: Boolean) {
+    private fun pausePlayback(immediateSilence: Boolean, keepAudioFocus: Boolean = false) {
         if (!isPlaying) return
         isPlaying = false
         mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onPlaybackPaused()
+        preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
         unregisterNoisyReceiver()
         stopAudioThread(immediateSilence = immediateSilence)
-        abandonAudioFocus()
+        if (!keepAudioFocus) {
+            abandonAudioFocus()
+        }
         releaseWakeLock()
 
         // Keep lock-screen notification visible (swipeable) so user can tap Play to resume
@@ -294,11 +371,33 @@ class HushPlaybackService : Service() {
         publishStateAndNotification()
     }
 
+    private fun handleUnexpectedAudioError() {
+        if (!isPlaying) return
+        resumeOnAudioFocusGain = false
+        isPlaying = false
+        mainHandler.removeCallbacks(timerUiTickRunnable)
+        timerEngine.onPlaybackPaused()
+        preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
+        unregisterNoisyReceiver()
+        audioThreadRunning.set(false)
+        audioThread = null
+        abandonAudioFocus()
+        releaseWakeLock()
+
+        if (isInForeground) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+            isInForeground = false
+        }
+        publishStateAndNotification()
+    }
+
     private fun handleTimerExpired() {
         if (!isPlaying) return
+        resumeOnAudioFocusGain = false
         isPlaying = false
         mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onTimerExpired()
+        preferences.savePausedRemainingMs(null)
         unregisterNoisyReceiver()
         stopAudioThread(immediateSilence = true)
         abandonAudioFocus()
@@ -314,9 +413,11 @@ class HushPlaybackService : Service() {
     }
 
     private fun stopPlaybackAndService() {
+        resumeOnAudioFocusGain = false
         isPlaying = false
         mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onPlaybackPaused()
+        preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
         unregisterNoisyReceiver()
         stopAudioThread(immediateSilence = true)
         abandonAudioFocus()
@@ -383,15 +484,23 @@ class HushPlaybackService : Service() {
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
             .build()
 
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(audioAttributes)
-            .setAudioFormat(audioFormat)
-            .setBufferSizeInBytes(targetBufferBytes)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+        val track = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(audioAttributes)
+                .setAudioFormat(audioFormat)
+                .setBufferSizeInBytes(targetBufferBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        } catch (_: RuntimeException) {
+            if (audioThreadRunning.get()) {
+                mainHandler.post { handleUnexpectedAudioError() }
+            }
+            return
+        }
 
         val scratchFloat = FloatArray(FRAMES_PER_CHUNK * 2)
         val pcmBuffer = ShortArray(FRAMES_PER_CHUNK * 2)
+        var unexpectedError = false
 
         try {
             track.setVolume(1f)
@@ -408,36 +517,42 @@ class HushPlaybackService : Service() {
 
                 val written = track.write(pcmBuffer, 0, pcmBuffer.size, AudioTrack.WRITE_BLOCKING)
                 if (written < 0) {
+                    if (audioThreadRunning.get()) {
+                        unexpectedError = true
+                    }
                     break
                 }
             }
 
-            // Ramp AudioTrack hardware mixer volume smoothly to 0 BEFORE pausing/flushing so the
-            // ~250ms ring buffer is never hard-chopped mid-cycle (eliminates sub-bass click/glitch).
-            val fadeSteps = if (immediateSilenceRequested) NOISY_FADE_STEPS else GRACEFUL_FADE_STEPS
-            val fadeStepMs = if (immediateSilenceRequested) NOISY_FADE_STEP_MS else GRACEFUL_FADE_STEP_MS
-            for (step in 1..fadeSteps) {
-                val gain = (0.5 * (1.0 + cos(PI * step.toDouble() / fadeSteps.toDouble()))).toFloat()
-                    .coerceIn(0f, 1f)
-                track.setVolume(gain)
+            if (!unexpectedError) {
+                // Ramp AudioTrack hardware mixer volume smoothly to 0 BEFORE pausing/flushing so the
+                // ~250ms ring buffer is never hard-chopped mid-cycle (eliminates sub-bass click/glitch).
+                val fadeSteps = if (immediateSilenceRequested) NOISY_FADE_STEPS else GRACEFUL_FADE_STEPS
+                val fadeStepMs = if (immediateSilenceRequested) NOISY_FADE_STEP_MS else GRACEFUL_FADE_STEP_MS
+                for (step in 1..fadeSteps) {
+                    val gain = (0.5 * (1.0 + cos(PI * step.toDouble() / fadeSteps.toDouble()))).toFloat()
+                        .coerceIn(0f, 1f)
+                    track.setVolume(gain)
+                    try {
+                        Thread.sleep(fadeStepMs)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
+                track.setVolume(0f)
                 try {
-                    Thread.sleep(fadeStepMs)
+                    Thread.sleep(MIXER_SETTLE_MS)
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    break
                 }
+                track.pause()
+                track.flush()
             }
-            track.setVolume(0f)
-            // Brief settle margin so AudioFlinger finishes ramping the mixer output to exact zero
-            try {
-                Thread.sleep(MIXER_SETTLE_MS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+        } catch (_: RuntimeException) {
+            if (audioThreadRunning.get()) {
+                unexpectedError = true
             }
-            track.pause()
-            track.flush()
-        } catch (_: IllegalStateException) {
-            // AudioTrack may throw if audio server resets; service will stay stable
         } finally {
             try {
                 track.stop()
@@ -445,7 +560,15 @@ class HushPlaybackService : Service() {
                 // Ignore if already stopped
             }
             track.release()
+            if (unexpectedError) {
+                mainHandler.post { handleUnexpectedAudioError() }
+            }
         }
+    }
+
+    private fun resetNotificationThrottle() {
+        lastNotifiedMinuteBucket = -1L
+        lastNotifiedInFadeWindow = false
     }
 
     private fun rescheduleTimerTick() {
@@ -468,6 +591,10 @@ class HushPlaybackService : Service() {
 
     private fun publishStateAndNotification() {
         publishStateOnly()
+        updateMediaSessionAndNotification()
+    }
+
+    private fun updateMediaSessionAndNotification() {
         updateMediaSessionState()
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
     }
@@ -562,8 +689,18 @@ class HushPlaybackService : Service() {
                 getString(R.string.timer_endless)
             remSec in 1L..SleepTimerOption.FADE_OUT_DURATION_SECONDS ->
                 getString(R.string.notification_fading_out, formatRemainingTime(remSec))
-            else ->
-                getString(R.string.timer_remaining_label, formatRemainingTime(remSec))
+            else -> formatNotificationMinutesLeft(remSec)
+        }
+    }
+
+    private fun formatNotificationMinutesLeft(remainingSeconds: Long): String {
+        val totalMinutes = ceil(remainingSeconds / 60.0).toLong().coerceAtLeast(1L)
+        val hours = totalMinutes / 60L
+        val minutes = totalMinutes % 60L
+        return if (hours > 0L) {
+            getString(R.string.notification_hours_minutes_left, hours, minutes)
+        } else {
+            getString(R.string.notification_minutes_left, minutes)
         }
     }
 
@@ -623,12 +760,15 @@ class HushPlaybackService : Service() {
             .setOnAudioFocusChangeListener(audioFocusListener, mainHandler)
             .build()
         audioFocusRequest = request
-        return audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val granted = audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        hasAudioFocus = granted
+        return granted
     }
 
     private fun abandonAudioFocus() {
         audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         audioFocusRequest = null
+        hasAudioFocus = false
     }
 
     private fun registerNoisyReceiver() {

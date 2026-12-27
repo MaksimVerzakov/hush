@@ -35,20 +35,23 @@ class WhiteNoiseGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
 
     override fun nextSample(): Float {
         val raw = rng.nextBipolarFloat()
-        return dcBlock.process(lowPass.process(raw)) * 0.34f
+        return dcBlock.process(lowPass.process(raw)) * 0.130f
     }
 }
 
 /**
- * Deep, velvety Brownian (1/f^2) noise using a sample-rate-compensated leaky integrator
- * and a 28 Hz high-pass filter to prevent speaker woofer DC drift.
+ * Deep, velvety Brownian (1/f^2) noise using a sample-rate-compensated leaky integrator,
+ * gentle warm low-mid body for small Bluetooth speakers, and a 38 Hz high-pass filter to
+ * prevent speaker woofer DC drift.
  */
 class BrownNoiseGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
     private val rng = FastRandom(seed)
-    private val leak = exp(-2.0 * PI * 14.0 / sampleRate.toDouble()).toFloat()
-    private val stepGain = (44_100f / sampleRate.toFloat().coerceAtLeast(8_000f)) * 0.048f
-    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 28f)
-    private val warmRollOff = OnePoleLowPass(sampleRate, cutoffHz = 1_100f)
+    private val pink = PinkNoiseFilter()
+    private val leak = exp(-2.0 * PI * 18.0 / sampleRate.toDouble()).toFloat()
+    private val stepGain = (44_100f / sampleRate.toFloat().coerceAtLeast(8_000f)) * 0.052f
+    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 38f)
+    private val warmRollOff = OnePoleLowPass(sampleRate, cutoffHz = 1_050f)
+    private val speakerWarmthBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 190f, q = 0.72f)
     private var integrator = 0f
 
     override fun nextSample(): Float {
@@ -56,7 +59,9 @@ class BrownNoiseGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
         integrator = (integrator + white * stepGain) * leak
         // Clamp internal state conservatively to keep long overnight runs rock-stable
         integrator = integrator.coerceIn(-2f, 2f)
-        return warmRollOff.process(dcBlock.process(integrator)) * 0.72f
+        val deepBrown = warmRollOff.process(dcBlock.process(integrator)) * 0.78f
+        val warmBody = speakerWarmthBand.process(pink.process(white)) * 0.48f
+        return (deepBrown + warmBody) * 0.95f
     }
 }
 
@@ -89,7 +94,7 @@ class FanGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
         lfoPhase += lfoInc
         if (lfoPhase >= TWO_PI) lfoPhase -= TWO_PI
 
-        return dcBlock.process((airflow + hum) * lfo) * 0.78f
+        return dcBlock.process((airflow + hum) * lfo) * 1.18f
     }
 
     companion object {
@@ -170,7 +175,7 @@ class RainGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
         val heavyDrops = heavyDropBand.process(whiteDrop * heavySmoothedEnv) * 0.42f
 
         val combined = wash + curtain + fineDrops + heavyDrops
-        return dcBlock.process(finalWarmLp.process(combined)) * 0.68f
+        return dcBlock.process(finalWarmLp.process(combined)) * 0.84f
     }
 
     companion object {
@@ -187,11 +192,11 @@ class WombGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
     private val rng = FastRandom(seed)
     private val pink = PinkNoiseFilter()
 
-    private val fluidLowPass1 = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 220f, q = 0.72f)
-    private val fluidLowPass2 = OnePoleLowPass(sampleRate, cutoffHz = 175f)
-    private val arterialBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 165f, q = 0.95f)
-    private val cocoonOutLp = OnePoleLowPass(sampleRate, cutoffHz = 240f)
-    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 26f)
+    private val fluidLowPass1 = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 340f, q = 0.70f)
+    private val fluidLowPass2 = OnePoleLowPass(sampleRate, cutoffHz = 280f)
+    private val arterialBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 260f, q = 0.72f)
+    private val cocoonOutLp = OnePoleLowPass(sampleRate, cutoffHz = 420f)
+    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 48f)
 
     // Resting maternal rhythm (~66 BPM -> 0.909 s per cycle).
     // Deterministic phase start keeps L/R channels phase-aligned on the centered heartbeat pulse.
@@ -225,30 +230,31 @@ class WombGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
             // "Lub" (primary muffled thump: 0.00s .. 0.11s)
             tSec < 0.11 -> {
                 val u = tSec / 0.11
-                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.28
-                thumpFreqHz = 66.0 - 22.0 * u
+                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.24
+                thumpFreqHz = 82.0 - 26.0 * u
             }
             // "Dub" (slightly softer secondary thump: 0.25s .. 0.34s)
             tSec in 0.25..0.34 -> {
                 val u = (tSec - 0.25) / 0.09
-                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.20
-                thumpFreqHz = 74.0 - 22.0 * u
+                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.17
+                thumpFreqHz = 92.0 - 28.0 * u
             }
         }
 
         // Arterial fluid whoosh swells softly right behind lub and dub (makes rhythm clear on phone & JBL)
         if (tSec in 0.03..0.24) {
             val u = (tSec - 0.03) / 0.21
-            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.42
+            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.52
         } else if (tSec in 0.27..0.44) {
             val u = (tSec - 0.27) / 0.17
-            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.24
+            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.30
         }
 
         val thumpSample = if (thumpEnv > 0.0001) {
             thumpPhase += TWO_PI * thumpFreqHz / sr
             if (thumpPhase >= TWO_PI) thumpPhase -= TWO_PI
-            (sin(thumpPhase) * thumpEnv).toFloat()
+            // Fundamental + warm 2nd harmonic (~110-180 Hz) keeps the pulse clear on small JBL speakers
+            ((sin(thumpPhase) * 0.58 + sin(thumpPhase * 2.0) * 0.42) * thumpEnv).toFloat()
         } else {
             thumpPhase = 0.0
             0f
@@ -258,11 +264,11 @@ class WombGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
         breathPhase += breathInc
         if (breathPhase >= TWO_PI) breathPhase -= TWO_PI
 
-        val fluid = baseFluid * (1.0f + whooshBoost.toFloat() * 0.65f) * breath
-        val swoosh = arterialNoise * (0.16f + whooshBoost.toFloat() * 0.75f)
-        val combined = fluid + swoosh + thumpSample
+        val fluid = baseFluid * (1.0f + whooshBoost.toFloat() * 0.60f) * breath
+        val swoosh = arterialNoise * (0.68f + whooshBoost.toFloat() * 1.45f)
+        val combined = fluid * 0.85f + swoosh + thumpSample * 1.05f
 
-        return dcBlock.process(cocoonOutLp.process(combined)) * 0.86f
+        return dcBlock.process(cocoonOutLp.process(combined)) * 2.55f
     }
 
     companion object {
