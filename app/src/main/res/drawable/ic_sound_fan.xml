@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Fan: minimal 4-blade pinwheel + hub -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12 C12,8 14.5,4.5 17,5.5 C19,6.3 17.5,11 12,12 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12 C16,12 19.5,14.5 18.5,17 C17.7,19 13,17.5 12,12 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12 C12,16 9.5,19.5 7,18.5 C5,17.7 6.5,13 12,12 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12 C8,12 4.5,9.5 5.5,7 C6.3,5 11,6.5 12,12 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+</vector>

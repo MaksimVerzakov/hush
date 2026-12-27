@@ -1,0 +1,25 @@
+package io.github.maksimverzakov.hush.model
+
+import androidx.annotation.StringRes
+import io.github.maksimverzakov.hush.R
+
+/**
+ * Sleep timer options from the v1 spec.
+ * When [durationSeconds] is null, playback continues endlessly until stopped.
+ */
+enum class SleepTimerOption(
+    val durationSeconds: Long?,
+    @param:StringRes val labelRes: Int,
+) {
+    ENDLESS(durationSeconds = null, labelRes = R.string.timer_endless),
+    THIRTY_MINUTES(durationSeconds = 30L * 60L, labelRes = R.string.timer_30m),
+    ONE_HOUR(durationSeconds = 60L * 60L, labelRes = R.string.timer_1h),
+    TWO_HOURS(durationSeconds = 2L * 60L * 60L, labelRes = R.string.timer_2h),
+    FOUR_HOURS(durationSeconds = 4L * 60L * 60L, labelRes = R.string.timer_4h),
+    EIGHT_HOURS(durationSeconds = 8L * 60L * 60L, labelRes = R.string.timer_8h),
+    ;
+
+    companion object {
+        const val FADE_OUT_DURATION_SECONDS: Long = 60L
+    }
+}
