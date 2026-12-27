@@ -94,7 +94,7 @@ class HushPlaybackServiceTest {
         assertTrue(PlaybackRepository.isServiceActive)
 
         val notification = latestPostedNotification()
-        assertEquals("Brown noise", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Brown", notification.extras.getString(Notification.EXTRA_TITLE))
         val text = notification.extras.getString(Notification.EXTRA_TEXT).orEmpty()
         assertTrue("Expected minute-formatted lock-screen countdown, got '$text'", text.contains("left"))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)

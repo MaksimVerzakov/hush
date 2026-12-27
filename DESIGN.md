@@ -60,7 +60,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`Brown noise`) |
+| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`White`, `Brown`, `Fan`, `Rain`, `Womb`) |
 | `headlineSmall` | Regular (400) | `22sp` | `26sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.45× hierarchy ratio) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Secondary title scale |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
@@ -73,7 +73,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 ## 5. Geometry, Spacing & Motion
 
-- **Centered Focal Composition:** `32dp` Icon → `12dp` → Sound title row (`prev | active | next`) → `2dp` → `SleepTimerDisplay` (tight editorial pairing) → `52dp` → `PlayPauseButton`, centered inside the full-screen 2D swipe surface.
+- **Centered Focal Composition:** `32dp` Icon → `4dp` → Sound title row (`prev | active | next`) → `2dp` → `SleepTimerDisplay` (tight editorial pairing) → `52dp` → `PlayPauseButton`, centered inside the full-screen 2D swipe surface.
 - **Circular Motion:**
   - `SoundCarousel`: `260ms` `FastOutSlowInEasing` full-width horizontal slide respecting circular wrap-around direction (`Womb → White noise` slides forward cleanly).
   - `SleepTimerDisplay`: `240ms` `FastOutSlowInEasing` vertical slide respecting circular wrap-around direction (`8:00:00 → ∞` slides upward cleanly).

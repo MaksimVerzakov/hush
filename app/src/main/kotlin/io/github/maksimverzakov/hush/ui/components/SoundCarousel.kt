@@ -78,7 +78,7 @@ fun SoundCarousel(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         // Horizontal circular title row: prev (faded) | active title | next (faded)
         Box(

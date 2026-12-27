@@ -34,8 +34,8 @@ class HushScreenTest {
         }
 
         composeRule.onNodeWithText("Hush").assertDoesNotExist()
-        composeRule.onNodeWithText("White noise").assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithText("Brown noise").assertIsDisplayed()
+        composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Brown").assertIsDisplayed()
         composeRule.onNodeWithText("∞").assertIsDisplayed()
         composeRule.onNodeWithText("30:00").assertIsDisplayed()
     }
@@ -50,10 +50,10 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Brown noise").performClick()
-        composeRule.onNodeWithText("Brown noise").assertIsSelected()
-        composeRule.onNodeWithContentDescription("Play Brown noise").performClick()
-        composeRule.onNodeWithContentDescription("Pause Brown noise").assertIsDisplayed()
+        composeRule.onNodeWithText("Brown").performClick()
+        composeRule.onNodeWithText("Brown").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Play Brown").performClick()
+        composeRule.onNodeWithContentDescription("Pause Brown").assertIsDisplayed()
     }
 
     private class FakeController : PlaybackController {

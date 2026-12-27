@@ -3,8 +3,8 @@
     <string name="app_name">Hush</string>
 
     <!-- Sounds -->
-    <string name="sound_white_noise">White noise</string>
-    <string name="sound_brown_noise">Brown noise</string>
+    <string name="sound_white_noise">White</string>
+    <string name="sound_brown_noise">Brown</string>
     <string name="sound_fan">Fan</string>
     <string name="sound_rain">Rain</string>
     <string name="sound_womb">Womb</string>
