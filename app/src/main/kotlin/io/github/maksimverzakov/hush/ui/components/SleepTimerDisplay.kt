@@ -12,10 +12,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,9 +41,9 @@ import io.github.maksimverzakov.hush.ui.formatRemainingTime
  * Borderless, background-free sleep timer display paired directly beneath [SoundCarousel].
  *
  * Uses unified digital duration labels (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`)
- * that seamlessly begin ticking down (`29:59`) when playback starts. Shows ONLY the next
- * circular option faded below — never above — so the sound title and its duration stay
- * directly connected as one visual unit.
+ * that seamlessly begin ticking down (`29:59`) when playback starts and preserve the remaining
+ * countdown when paused. Shows ONLY the next circular option faded below — never above — so the
+ * sound title and its duration stay directly connected as one visual unit.
  */
 @Composable
 fun SleepTimerDisplay(
@@ -53,13 +55,22 @@ fun SleepTimerDisplay(
 ) {
     val options = SleepTimerOption.entries
     val count = options.size
+    val haptic = LocalHapticFeedback.current
     val isCountingDown = isPlaying && selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null
-    val activeText = if (isPlaying && selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null) {
-        formatRemainingTime(remainingSeconds)
+    val activeRemainingSeconds = if (selectedTimer != SleepTimerOption.ENDLESS) remainingSeconds else null
+    val activeText = if (activeRemainingSeconds != null) {
+        formatRemainingTime(activeRemainingSeconds)
     } else {
         stringResource(selectedTimer.labelRes)
     }
-    val accessibilityLabel = stringResource(R.string.cd_sleep_timer, activeText)
+    val isPausedMidCountdown = !isPlaying &&
+        activeRemainingSeconds != null &&
+        activeRemainingSeconds < (selectedTimer.durationSeconds ?: Long.MAX_VALUE)
+    val accessibilityLabel = if (isPausedMidCountdown) {
+        stringResource(R.string.cd_sleep_timer_paused, activeText)
+    } else {
+        stringResource(R.string.cd_sleep_timer, activeText)
+    }
 
     val activeColor by animateColorAsState(
         targetValue = if (isCountingDown) {
@@ -89,7 +100,13 @@ fun SleepTimerDisplay(
     ) { timerOption ->
         val index = options.indexOf(timerOption)
         val nextOption = options[(index + 1) % count]
-        val currentText = if (isPlaying && timerOption != SleepTimerOption.ENDLESS && remainingSeconds != null) {
+        val nextLabel = stringResource(nextOption.labelRes)
+        val nextOptionDescription = stringResource(R.string.cd_set_sleep_timer, nextLabel)
+        val currentText = if (
+            timerOption == selectedTimer &&
+            timerOption != SleepTimerOption.ENDLESS &&
+            remainingSeconds != null
+        ) {
             formatRemainingTime(remainingSeconds)
         } else {
             stringResource(timerOption.labelRes)
@@ -99,7 +116,7 @@ fun SleepTimerDisplay(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Active duration or live ticking countdown (paired tightly beneath sound title)
+            // Active duration or live/paused countdown readout (non-clickable to prevent accidental reset)
             Text(
                 text = currentText,
                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -107,39 +124,40 @@ fun SleepTimerDisplay(
                 ),
                 color = activeColor,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics {
+                    contentDescription = accessibilityLabel
+                },
+            )
+
+            // Next option preview below ONLY (smaller, faded, >= 48dp accessible touch target)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
                     .semantics {
-                        contentDescription = accessibilityLabel
+                        contentDescription = nextOptionDescription
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         role = Role.Button,
-                        onClick = { onSelectTimer(nextOption) },
-                    ),
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Next option preview below ONLY (smaller, faded, tappable)
-            Text(
-                text = stringResource(nextOption.labelRes),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFeatureSettings = "tnum",
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .alpha(0.32f)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { onSelectTimer(nextOption) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTimer(nextOption)
+                        },
                     )
-                    .padding(horizontal = 24.dp, vertical = 2.dp),
-            )
+                    .padding(top = 4.dp, start = 24.dp, end = 24.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Text(
+                    text = nextLabel,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.alpha(0.32f),
+                )
+            }
         }
     }
 }

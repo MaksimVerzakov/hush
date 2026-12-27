@@ -27,9 +27,9 @@ The built app declares only the minimum permissions required for reliable overni
 | :--- | :--- |
 | `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keeps continuous audio synthesis alive with the screen locked or app closed (Android 14+ `mediaPlayback` FGS type). |
 | `WAKE_LOCK` | Holds a non-reference-counted `PARTIAL_WAKE_LOCK` **strictly while audio is actively playing** (released immediately on pause, timer expiry, or service destroy) so Doze does not interrupt overnight playback. |
-| `POST_NOTIFICATIONS` | Optional runtime permission on Android 13+ so the lock-screen media notification and countdown are visible. Playback MUST still work cleanly if the user denies this permission. |
 
-- Never request `RECORD_AUDIO` (cry detection is out of scope for v1), `BLUETOOTH_CONNECT`, `LOCATION`, `READ_EXTERNAL_STORAGE`, or `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+- Zero runtime permissions are requested: Android 13+ exempts `MediaStyle` notifications linked to an active `MediaSession` from `POST_NOTIFICATIONS`, so lock-screen media controls work without interrupting users with a permission prompt.
+- Never request `POST_NOTIFICATIONS`, `RECORD_AUDIO` (cry detection is out of scope for v1), `BLUETOOTH_CONNECT`, `LOCATION`, `READ_EXTERNAL_STORAGE`, or `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 - Adding any new permission requires explicit user approval and updates to this file and [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md).
 - `HushPlaybackService` MUST remain `android:exported="false"`.
 

@@ -14,6 +14,8 @@
     <string name="action_pause">Pause</string>
     <string name="cd_play_sound">Play %1$s</string>
     <string name="cd_pause_sound">Pause %1$s</string>
+    <string name="cd_previous_sound">Previous sound: %1$s</string>
+    <string name="cd_next_sound">Next sound: %1$s</string>
 
     <!-- Sleep timer (unified digital duration format + infinity symbol) -->
     <string name="timer_endless">∞</string>
@@ -23,6 +25,8 @@
     <string name="timer_4h">4:00:00</string>
     <string name="timer_8h">8:00:00</string>
     <string name="cd_sleep_timer">Sleep timer: %1$s</string>
+    <string name="cd_sleep_timer_paused">Sleep timer paused: %1$s</string>
+    <string name="cd_set_sleep_timer">Set sleep timer to %1$s</string>
 
     <!-- Notification & lock screen -->
     <string name="notification_channel_name">Sleep sound playback</string>

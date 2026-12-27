@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +45,7 @@ fun PlayPauseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     val cornerRadius by animateDpAsState(
         targetValue = if (isPlaying) 28.dp else 48.dp,
         animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
@@ -111,7 +114,10 @@ fun PlayPauseButton(
         }
 
         Surface(
-            onClick = onClick,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
             shape = RoundedCornerShape(cornerRadius),
             color = containerColor,
             contentColor = contentColor,

@@ -26,6 +26,10 @@ class SecurityGuardrailTest {
 
         assertFalse("INTERNET permission is forbidden", manifest.contains("android.permission.INTERNET"))
         assertFalse("ACCESS_NETWORK_STATE is forbidden", manifest.contains("ACCESS_NETWORK_STATE"))
+        assertFalse(
+            "POST_NOTIFICATIONS is unnecessary for MediaStyle media sessions",
+            manifest.contains("POST_NOTIFICATIONS"),
+        )
         assertFalse("RECORD_AUDIO is forbidden in v1", manifest.contains("RECORD_AUDIO"))
         assertFalse(
             "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS is forbidden",

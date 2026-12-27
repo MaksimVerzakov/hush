@@ -106,6 +106,42 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithText("29:59").assertIsDisplayed()
     }
 
+    @Test
+    fun pausedMidCountdownPreservesRemainingTimeAndPreventsAccidentalActiveTapReset() {
+        val controller = FakeController()
+        val viewModel = HushViewModel(controller)
+
+        composeRule.setContent {
+            HushTheme {
+                HushRoute(viewModel = viewModel)
+            }
+        }
+
+        // Verify accessible sound and timer labels
+        composeRule.onNodeWithContentDescription("Previous sound: Womb").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next sound: Brown").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Set sleep timer to 30:00").performClick()
+
+        // Start playback and advance partway through 30:00 countdown
+        composeRule.onNodeWithContentDescription("Play White").performClick()
+        controller.emitRemaining(1_080L)
+        composeRule.onNodeWithText("18:00").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Sleep timer: 18:00").assertIsDisplayed()
+
+        // Tapping active countdown readout must not accidentally wipe or advance timer
+        composeRule.onNodeWithText("18:00").performClick()
+        composeRule.onNodeWithText("18:00").assertIsDisplayed()
+
+        // Pausing preserves 18:00 visually instead of snapping back to 30:00
+        composeRule.onNodeWithContentDescription("Pause White").performClick()
+        composeRule.onNodeWithText("18:00").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Sleep timer paused: 18:00").assertIsDisplayed()
+
+        // Deliberately tapping the faded next timer option advances to 1:00:00
+        composeRule.onNodeWithContentDescription("Set sleep timer to 1:00:00").performClick()
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
+    }
+
     private class FakeController : PlaybackController {
         private val _snapshot = MutableStateFlow(PlaybackSnapshot())
         override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
