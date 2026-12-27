@@ -1,6 +1,7 @@
 package io.github.maksimverzakov.hush.ui.components
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -191,8 +192,8 @@ private class DoubleBufferedBayerSurface {
             bufA = FloatArray(count)
             bufB = FloatArray(count)
             pixels = IntArray(count)
-            bitmapA = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            bitmapB = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmapA = createBitmap(width, height)
+            bitmapB = createBitmap(width, height)
             imageA = bitmapA!!.asImageBitmap()
             imageB = bitmapB!!.asImageBitmap()
         }
