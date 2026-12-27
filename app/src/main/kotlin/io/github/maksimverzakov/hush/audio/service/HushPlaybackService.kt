@@ -37,6 +37,8 @@ import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.formatRemainingTime
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.cos
 
 /**
  * Foreground media playback service for Hush.
@@ -261,6 +263,7 @@ class HushPlaybackService : Service() {
         synthesizer.setSound(selectedSound)
         synthesizer.setDuckingGain(1f)
         synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
+        synthesizer.resetEnvelopeForStart()
         synthesizer.setPlaying(true)
 
         acquireWakeLock()
@@ -391,6 +394,7 @@ class HushPlaybackService : Service() {
         val pcmBuffer = ShortArray(FRAMES_PER_CHUNK * 2)
 
         try {
+            track.setVolume(1f)
             track.play()
             while (audioThreadRunning.get()) {
                 if (timerEngine.isExpired()) {
@@ -408,23 +412,30 @@ class HushPlaybackService : Service() {
                 }
             }
 
-            if (immediateSilenceRequested) {
-                // Hard silence for Bluetooth disconnect so zero audio jumps to phone speaker
-                track.pause()
-                track.flush()
-            } else {
-                // Graceful ~120 ms fade-out tail so normal pauses never click
-                synthesizer.setPlaying(false)
-                var safetyChunks = 0
-                while (!synthesizer.isSilent && safetyChunks < MAX_FADE_TAIL_CHUNKS) {
-                    synthesizer.renderStereoPcm16(pcmBuffer, FRAMES_PER_CHUNK, scratchFloat)
-                    val written = track.write(pcmBuffer, 0, pcmBuffer.size, AudioTrack.WRITE_BLOCKING)
-                    if (written < 0) break
-                    safetyChunks++
+            // Ramp AudioTrack hardware mixer volume smoothly to 0 BEFORE pausing/flushing so the
+            // ~250ms ring buffer is never hard-chopped mid-cycle (eliminates sub-bass click/glitch).
+            val fadeSteps = if (immediateSilenceRequested) NOISY_FADE_STEPS else GRACEFUL_FADE_STEPS
+            val fadeStepMs = if (immediateSilenceRequested) NOISY_FADE_STEP_MS else GRACEFUL_FADE_STEP_MS
+            for (step in 1..fadeSteps) {
+                val gain = (0.5 * (1.0 + cos(PI * step.toDouble() / fadeSteps.toDouble()))).toFloat()
+                    .coerceIn(0f, 1f)
+                track.setVolume(gain)
+                try {
+                    Thread.sleep(fadeStepMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
                 }
-                track.pause()
-                track.flush()
             }
+            track.setVolume(0f)
+            // Brief settle margin so AudioFlinger finishes ramping the mixer output to exact zero
+            try {
+                Thread.sleep(MIXER_SETTLE_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            track.pause()
+            track.flush()
         } catch (_: IllegalStateException) {
             // AudioTrack may throw if audio server resets; service will stay stable
         } finally {
@@ -659,8 +670,12 @@ class HushPlaybackService : Service() {
         private const val SAMPLE_RATE = SleepSoundSynthesizer.DEFAULT_SAMPLE_RATE
         private const val FRAMES_PER_CHUNK = 1_024
         private const val BYTES_PER_STEREO_FRAME = 4 // 2 channels * 16-bit PCM
-        private const val MAX_FADE_TAIL_CHUNKS = 12 // ~280 ms safety ceiling
-        private const val AUDIO_THREAD_JOIN_TIMEOUT_MS = 400L
+        private const val GRACEFUL_FADE_STEPS = 18 // 18 * 5ms = 90ms smooth cosine mixer fade-out
+        private const val GRACEFUL_FADE_STEP_MS = 5L
+        private const val NOISY_FADE_STEPS = 5 // 5 * 3ms = 15ms ultra-fast clickless mute on BT disconnect
+        private const val NOISY_FADE_STEP_MS = 3L
+        private const val MIXER_SETTLE_MS = 20L
+        private const val AUDIO_THREAD_JOIN_TIMEOUT_MS = 600L
         private const val TIMER_UI_TICK_MS = 1_000L
         private const val DUCKING_GAIN = 0.25f
 

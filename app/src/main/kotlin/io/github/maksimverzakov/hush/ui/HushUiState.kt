@@ -10,7 +10,6 @@ data class HushUiState(
     val selectedTimer: SleepTimerOption = SleepTimerOption.ENDLESS,
     val remainingSeconds: Long? = null,
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val isTimerSheetVisible: Boolean = false,
 ) {
     val hasActiveTimer: Boolean
         get() = selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null

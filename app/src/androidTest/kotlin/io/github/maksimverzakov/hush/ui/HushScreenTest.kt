@@ -2,8 +2,6 @@ package io.github.maksimverzakov.hush.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -26,7 +24,7 @@ class HushScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun displaysAllSixSoundsTimerAndBabyReminder() {
+    fun displaysFiveSoundsTimerWheelAndBabyReminder() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -36,11 +34,11 @@ class HushScreenTest {
         }
 
         composeRule.onNodeWithText("Hush").assertIsDisplayed()
-        composeRule.onNodeWithText("Brown noise").assertIsDisplayed()
-        composeRule.onNodeWithText("Fan").assertIsDisplayed()
-        composeRule.onNodeWithText("Aircraft cabin").assertIsDisplayed()
-        composeRule.onNodeWithText("Rain").assertIsDisplayed()
-        composeRule.onNodeWithText("Womb").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("White noise").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Brown noise").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Fan").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Rain").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Womb").assertIsDisplayed()
         composeRule.onNodeWithText("Endless").assertIsDisplayed()
         composeRule.onNodeWithText("Keep volume low near a baby").assertIsDisplayed()
     }
@@ -55,8 +53,8 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNode(hasText("Rain") and isSelectable()).performClick()
-        composeRule.onNode(hasText("Rain") and isSelectable()).assertIsSelected()
+        composeRule.onNodeWithContentDescription("Rain").performClick()
+        composeRule.onNodeWithContentDescription("Rain").assertIsSelected()
         composeRule.onNodeWithContentDescription("Play Rain").performClick()
         composeRule.onNodeWithContentDescription("Pause Rain").assertIsDisplayed()
     }

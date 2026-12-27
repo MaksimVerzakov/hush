@@ -11,8 +11,8 @@
 Hush is a **clean, minimalistic, dark-first Material 3** sleep sound app designed for calm bedside use in a dark room:
 - **Bedside Low-Glare Dark Palette (Default):** Deep velvety midnight slate (`#0E1116`) instead of harsh pure-black/pure-white contrast, paired with subtle tonal surface elevation (`#141820` → `#1A1F29` → `#222936`), soft off-white ink (`#E3E7EE`) to minimize dark-room halation, and a desaturated moonlit blue-slate accent (`#B8C9E2`).
 - **Optional Warm Light & System Modes:** A quiet top-bar icon toggles between `Dark` (default), `Light` (warm alabaster `#F7F6F2` + muted slate blue `#3B516E`), and `System`.
-- **Single-Screen Simplicity:** Everything needed at bedtime sits on one uncluttered screen — active sound title, tactile Play/Pause button, sleep-timer pill (opening a Material 3 `ModalBottomSheet`), a 2×3 tonal sound grid, and a quiet baby-volume safety reminder at the bottom.
-- **Tactile Material 3 Geometry & Subtle Motion:** Soft rounded surfaces (`20dp` sound tiles, `28dp` bottom sheet, pill timer chip), an expressive Play/Pause button that morphs from a circle (`48dp` radius) to a soft squircle (`28dp` radius) while playing, and an ultra-dim breathing halo (`max 16%` opacity) that never lights up a dark bedroom.
+- **Single-Screen Simplicity:** Everything needed at bedtime sits on one uncluttered screen — a top Material 3 icon-only segmented bar for the 5 sounds, a borderless two-line sentence readout (`Brown noise` / `30 minutes`) that becomes the live countdown (`29:59`) when playing, global 2D swipe support (left/right for sounds, up/down for timer duration), the tactile Play/Pause button in the bottom half, and a quiet baby-volume safety reminder at the bottom.
+- **Tactile Material 3 Geometry & Subtle Motion:** Material 3 `SingleChoiceSegmentedButtonRow` at the top, a centered `16dp`-rounded tonal highlight band for the scrollable timer wheel, an expressive Play/Pause button that morphs from a circle (`48dp` radius) to a soft squircle (`28dp` radius) while playing, and an ultra-dim breathing halo (`max 16%` opacity) that never lights up a dark bedroom.
 
 ---
 
@@ -26,7 +26,7 @@ Hush is a **clean, minimalistic, dark-first Material 3** sleep sound app designe
 3. **Dark-first window launch.**
    - `res/values/themes.xml` sets `android:windowBackground` to `#0E1116` so opening Hush at night never flashes bright white.
 4. **Minimalist single-sound model (v1).**
-   - Keep the 2×3 sound grid strictly single-select (`Role.RadioButton` inside `selectableGroup()`). Never add sliders, mixers, or multi-select controls in version 1.
+   - Keep the 5-sound `SoundSegmentedBar` strictly single-select (`SingleChoiceSegmentedButtonRow`). Never add sliders, mixers, or multi-select controls in version 1.
 5. **Document every reusable UI component.**
    - Every component added to `ui/components/` must be listed in §6 of this file.
 
@@ -79,7 +79,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `28sp` | `36sp` | `-0.25sp` | Active sound hero title (`Brown noise`) |
+| `headlineMedium` | Regular (400) | `32sp` | `40sp` | `-0.3sp` | Active sound hero title (`Brown noise`) |
+| `headlineSmall` | Regular (400) | `22sp` | `30sp` | `0sp` | Borderless sleep timer & live tabular countdown (`30 minutes` → `29:59`) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Top bar wordmark (`Hush`), bottom sheet title |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Sound grid tile labels |
 | `bodyMedium` | Regular (400) | `14sp` | `20sp` | `0.2sp` | Sleep timer fade-out subtitle |
@@ -93,17 +94,15 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 - **Base Grid:** `4dp` increments (`6dp`, `12dp`, `16dp`, `24dp`, `32dp` horizontal/vertical rhythm). Content max-width is constrained to `520dp` so tablets and landscape layouts stay balanced.
 - **Corner Radii:**
-  - `CircleShape` (`48dp` → `28dp` animated morph): `PlayPauseButton` (`96dp` diameter)
-  - `CircleShape`: `SleepTimerPill`
-  - `20dp`: Sound grid tiles (`84dp` height, 2 columns × 3 rows, `12dp` gutter)
-  - `16dp`: Sleep timer option tiles (`54dp` height) inside `SleepTimerSheet`
-  - `28dp` top corners: `SleepTimerSheet` Material 3 `ModalBottomSheet`
-- **Touch Targets:** Minimum `48dp × 48dp` for all interactive controls (`PlayPauseButton` is `96dp`, sound tiles `84dp`, timer options `54dp`, top-bar `IconButton` `48dp`).
+  - `CircleShape` (`48dp` → `28dp` animated morph): `PlayPauseButton` (`96dp` diameter, centered in the bottom half)
+  - Material 3 segmented bar pill ends: `SoundSegmentedBar` (`60dp` height, 5 segments)
+  - `16dp`: Centered tonal selection band inside `SleepTimerWheel` (`52dp` row height, 3 visible rows)
+- **Touch Targets:** Minimum `48dp × 48dp` for all interactive controls (`PlayPauseButton` is `96dp`, segmented buttons `60dp` tall, timer wheel rows `52dp` tall, top-bar `IconButton` `48dp`).
 - **Icons:** Lightweight bespoke 24dp Material-style vector drawables (`res/drawable/ic_*.xml`) — avoid heavy icon libraries to keep APK size minimal.
 - **Motion:**
   - `PlayPauseButton`: `320ms` `FastOutSlowInEasing` corner morph + `300ms` color transition + slow `4.2s` reverse-breathing halo (`0.04`–`0.16` alpha, active only while playing).
   - Active sound title: subtle `AnimatedContent` crossfade (`fadeIn() togetherWith fadeOut()`).
-  - Sound tile selection: `220ms` container/content/icon color fade.
+  - `SleepTimerWheel`: native `rememberSnapFlingBehavior` snap-to-center physics + `220ms` highlight tint transition.
 
 ---
 
@@ -113,9 +112,9 @@ Every reusable component in `app/src/main/kotlin/io/github/maksimverzakov/hush/u
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `PlayPauseButton` | `96dp` primary Material 3 surface button morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, `primary`) with a subtle low-luminance breathing halo while playing |
-| `SoundGrid` | 2×3 Material 3 tonal radio grid (`selectableGroup`) for the 6 single-select v1 sounds, with bespoke 22dp icons and subtle `1dp` primary border when selected |
-| `SleepTimerSheet` | Material 3 `ModalBottomSheet` displaying `"Sleep timer"`, the 1-minute fade-out note, and a 2×3 tonal radio grid for `Endless`, `30 min`, `1 hour`, `2 hours`, `4 hours`, and `8 hours` |
+| `SoundSegmentedBar` | Top Material 3 icon-only `SingleChoiceSegmentedButtonRow` with 5 single-select sound icons (`White noise`, `Brown noise`, `Fan`, `Rain`, `Womb`); full active sound title slides full-width directionally below and supports global horizontal swipe switching |
+| `SleepTimerDisplay` | Borderless, background-free timer readout paired beneath the sound title so the two lines read like a natural sentence (`Brown noise` / `30 minutes`), seamlessly transforming into the live tabular countdown (`29:59`) on Play and responding to global vertical swipe up/down or tap |
+| `PlayPauseButton` | `96dp` primary Material 3 surface button in the bottom half of the screen, morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, `primary`) with a subtle low-luminance breathing halo while playing |
 
 ---
 
@@ -125,7 +124,7 @@ Every visible string competes for attention in a dim bedroom. Keep copy calm, pl
 
 1. **Maximize Signal-to-Noise Ratio:** Show only what helps pick a sound, toggle playback, or set a timer. Do not add tooltips, onboarding carousels, or marketing copy inside the app.
 2. **Quiet Feedback:** When a sound switches or playback starts, the hero title, Play/Pause button morph, and audio output already confirm it — do not show toasts or snackbars for routine actions.
-3. **Plain User Language:** Use everyday labels (`White noise`, `Brown noise`, `Fan`, `Aircraft cabin`, `Rain`, `Womb`, `Endless`, `30 min`, `1 hour`). Never expose DSP or Android service jargon (`44.1 kHz`, `AudioTrack`, `foreground service`, `wake lock`) in the UI.
+3. **Plain User Language:** Use everyday labels (`White noise`, `Brown noise`, `Fan`, `Rain`, `Womb`, `Endless`, `30 min`, `1 hour`). Never expose DSP or Android service jargon (`44.1 kHz`, `AudioTrack`, `foreground service`, `wake lock`) in the UI.
 4. **Safety Without Alarmism:** Keep the baby-volume reminder short, calm, and non-blocking (`"Keep volume low near a baby"`) in the footer rather than a modal popup.
 5. **No Medical Claims:** Never describe any sound as *"proven to help babies sleep"* or make clinical claims anywhere in the UI or store listing.
 

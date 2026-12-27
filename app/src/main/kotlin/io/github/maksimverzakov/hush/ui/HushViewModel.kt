@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * Connects the Compose UI to [PlaybackController] (backed by [HushPlaybackService])
- * while managing purely local UI state (theme mode and sleep-timer sheet visibility).
+ * while managing purely local UI state (theme mode).
  */
 class HushViewModel(
     private val playbackController: PlaybackController,
@@ -27,20 +27,17 @@ class HushViewModel(
 ) : ViewModel() {
 
     private val themeMode = MutableStateFlow(initialThemeMode)
-    private val isTimerSheetVisible = MutableStateFlow(false)
 
     val uiState: StateFlow<HushUiState> = combine(
         playbackController.snapshot,
         themeMode,
-        isTimerSheetVisible,
-    ) { playback, theme, sheetVisible ->
+    ) { playback, theme ->
         HushUiState(
             selectedSound = playback.selectedSound,
             isPlaying = playback.isPlaying,
             selectedTimer = playback.selectedTimer,
             remainingSeconds = playback.remainingSeconds,
             themeMode = theme,
-            isTimerSheetVisible = sheetVisible,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -51,7 +48,6 @@ class HushViewModel(
             selectedTimer = playbackController.snapshot.value.selectedTimer,
             remainingSeconds = playbackController.snapshot.value.remainingSeconds,
             themeMode = initialThemeMode,
-            isTimerSheetVisible = false,
         ),
     )
 
@@ -63,16 +59,7 @@ class HushViewModel(
         playbackController.togglePlayback()
     }
 
-    fun openTimerSheet() {
-        isTimerSheetVisible.value = true
-    }
-
-    fun dismissTimerSheet() {
-        isTimerSheetVisible.value = false
-    }
-
     fun selectTimer(option: SleepTimerOption) {
-        isTimerSheetVisible.value = false
         playbackController.selectTimer(option)
     }
 

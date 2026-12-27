@@ -102,6 +102,12 @@ class SleepSoundSynthesizerTest {
         // Subsequent buffer while paused must be exact zeros
         synth.renderStereo(buf, frameCount)
         assertTrue(buf.all { it == 0f })
+
+        // Resetting envelope before resume ensures clickless fade-in from near-zero
+        synth.resetEnvelopeForStart()
+        synth.setPlaying(true)
+        synth.renderStereo(buf, frameCount)
+        assertTrue("Resumed sample should start smoothly near zero", abs(buf[0]) < 0.01f)
     }
 
     @Test

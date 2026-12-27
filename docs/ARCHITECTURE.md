@@ -14,15 +14,15 @@ The codebase enforces a strict separation between **pure-JVM testable core logic
 app/src/main/kotlin/io/github/maksimverzakov/hush/
 ├── MainActivity.kt                     # Edge-to-edge host, theme bar styling, optional Android 13+ notification prompt
 ├── model/
-│   ├── SoundType.kt                    # 6 v1 sounds (White noise, Brown noise, Fan, Aircraft cabin, Rain, Womb)
+│   ├── SoundType.kt                    # 5 v1 sounds (White noise, Brown noise, Fan, Rain, Womb)
 │   ├── SleepTimerOption.kt             # Endless, 30m, 1h, 2h, 4h, 8h + 60s fade-out constant
 │   └── ThemeMode.kt                    # DARK (default), LIGHT, SYSTEM
 ├── audio/
 │   ├── dsp/                            # Pure Kotlin, zero Android imports, zero hot-path allocations
 │   │   ├── FastRandom.kt               # Allocation-free xorshift64* PRNG (2^64 - 1 period)
 │   │   ├── DspFilters.kt               # OnePoleLowPass, OnePoleHighPass, BiquadFilter, PinkNoiseFilter, softClip
-│   │   ├── SoundGenerators.kt          # Procedural NoiseGenerator implementations for all 6 sounds
-│   │   └── SleepSoundSynthesizer.kt    # Stereo coordinator: start/stop ramps, 150ms crossfade, fade-out & ducking
+│   │   ├── SoundGenerators.kt          # Procedural NoiseGenerator implementations for all 5 sounds
+│   │   └── SleepSoundSynthesizer.kt    # Stereo coordinator: cosine start/stop ramps, 150ms crossfade, fade-out & ducking
 │   ├── timer/
 │   │   └── SleepTimerEngine.kt         # Monotonic-clock countdown + 1-minute cosine fade-out state machine
 │   └── service/
@@ -35,9 +35,9 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
     │   ├── Type.kt                     # Material 3 typography scale
     │   └── Theme.kt                    # HushTheme (defaults to ThemeMode.DARK)
     ├── components/
-    │   ├── PlayPauseButton.kt          # Morphing M3 circle/squircle play button + dim breathing halo
-    │   ├── SoundGrid.kt                # 2x3 single-select tonal sound grid
-    │   └── SleepTimerSheet.kt          # Material 3 ModalBottomSheet timer picker
+    │   ├── SoundSegmentedBar.kt        # Top M3 icon-only SingleChoiceSegmentedButtonRow for the 5 sounds
+    │   ├── SleepTimerDisplay.kt        # Borderless sentence-style timer readout & live countdown
+    │   └── PlayPauseButton.kt          # Bottom-half morphing M3 circle/squircle play button + dim breathing halo
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
     └── HushScreen.kt                   # Stateless Compose screen + HushRoute + dark/light @Previews
@@ -52,15 +52,15 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 ### A. Procedural Stereo DSP Engine (`audio/dsp/`)
 - **44.1 kHz Stereo PCM16** (`44,100` Hz for universal Bluetooth A2DP compatibility without resampling artifacts).
 - Each active sound instantiates two independent `NoiseGenerator` instances (left and right channels with distinct PRNG seeds) for wide, natural stereo decorrelation that still sums cleanly to mono.
-- **6 Sound Recipes (v1):**
+- **5 Sound Recipes (v1):**
   - **White noise:** flat random spectrum with gentle 10 kHz low-pass + 40 Hz DC block.
   - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + 28 Hz DC block + 1.1 kHz warm roll-off.
   - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
-  - **Aircraft cabin:** deep 230 Hz low-pass turbine bed + 105 Hz fuselage resonance + subtle 1.55 kHz overhead vent sheen + 0.085 Hz drift.
   - **Rain:** distant warm rain wash + gust-modulated pink rain curtain + stochastic filtered-noise micro-bursts for organic raindrop patter (zero tonal sine pings).
   - **Womb:** 2-stage low-pass muffled fluid cocoon + gentle ~66 BPM lub-dub muffled thump and arterial blood-flow swoosh.
 - **Click-Free Transitions:**
-  - Start/pause: ~120 ms linear play envelope ramp.
+  - Start/resume: ~120 ms raised-cosine play envelope ramp starting from exact zero.
+  - Stop/pause: smooth ~90 ms cosine `AudioTrack.setVolume()` mixer ramp to exact zero + 20 ms settle margin before `pause()`/`flush()` so buffered low-frequency waves (such as Womb) are never hard-chopped mid-cycle.
   - Sound switching: ~150 ms equal-power sine/cosine crossfade between outgoing and incoming generators.
   - Sleep timer fade-out & audio-focus ducking: per-sample one-pole gain smoothing (~20 ms) preventing zipper noise.
   - Output limiting: `tanh` soft-clipping guarantees strict `[-1f, 1f]` bounds.

@@ -62,6 +62,14 @@ class SleepSoundSynthesizer(
     }
 
     /**
+     * Resets the play envelope to silence before starting a fresh AudioTrack stream
+     * so every start and resume ramps in smoothly with zero click.
+     */
+    fun resetEnvelopeForStart() {
+        playEnvelope = 0f
+    }
+
+    /**
      * Sets the sleep-timer fade multiplier in [0f, 1f].
      * Typically 1f during normal playback and smoothly ramps to 0f over the final 60 seconds.
      */
@@ -96,18 +104,19 @@ class SleepSoundSynthesizer(
 
         var outIndex = 0
         for (frame in 0 until frameCount) {
-            // Smooth start/stop play envelope
+            // Smooth start/stop play envelope with raised-cosine S-curve shaping (zero-slope ends)
             playEnvelope = if (playingTarget) {
                 (playEnvelope + playRampStep).coerceAtMost(1f)
             } else {
                 (playEnvelope - playRampStep).coerceAtLeast(0f)
             }
+            val shapedPlayGain = (0.5 * (1.0 - cos(PI * playEnvelope))).toFloat()
 
             // Smooth timer fade & ducking gains to prevent zipper noise
             currentTimerFadeGain += (timerTarget - currentTimerFadeGain) * gainSmoothAlpha
             currentDuckingGain += (duckTarget - currentDuckingGain) * gainSmoothAlpha
 
-            val masterGain = playEnvelope * currentTimerFadeGain * currentDuckingGain
+            val masterGain = shapedPlayGain * currentTimerFadeGain * currentDuckingGain
 
             if (masterGain <= 0.00001f && !playingTarget) {
                 out[outIndex++] = 0f

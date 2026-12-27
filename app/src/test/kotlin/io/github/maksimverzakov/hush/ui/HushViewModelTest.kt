@@ -47,7 +47,6 @@ class HushViewModelTest {
         assertEquals(SleepTimerOption.ENDLESS, state.selectedTimer)
         assertNull(state.remainingSeconds)
         assertEquals(ThemeMode.DARK, state.themeMode)
-        assertFalse(state.isTimerSheetVisible)
     }
 
     @Test
@@ -57,7 +56,6 @@ class HushViewModelTest {
                 SoundType.WHITE_NOISE,
                 SoundType.BROWN_NOISE,
                 SoundType.FAN,
-                SoundType.AIRCRAFT_CABIN,
                 SoundType.RAIN,
                 SoundType.WOMB,
             ),
@@ -91,15 +89,11 @@ class HushViewModelTest {
     }
 
     @Test
-    fun timerSheetAndFadeOutState_reflectControllerSnapshot() {
+    fun timerSelectionAndFadeOutState_reflectControllerSnapshot() {
         val controller = FakePlaybackController()
         val viewModel = HushViewModel(controller)
 
-        viewModel.openTimerSheet()
-        assertTrue(viewModel.uiState.value.isTimerSheetVisible)
-
         viewModel.selectTimer(SleepTimerOption.TWO_HOURS)
-        assertFalse(viewModel.uiState.value.isTimerSheetVisible)
         assertEquals(SleepTimerOption.TWO_HOURS, viewModel.uiState.value.selectedTimer)
         assertEquals(7_200L, viewModel.uiState.value.remainingSeconds)
 
