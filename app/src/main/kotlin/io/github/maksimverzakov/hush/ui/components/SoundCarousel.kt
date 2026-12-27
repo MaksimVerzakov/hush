@@ -1,6 +1,7 @@
 package io.github.maksimverzakov.hush.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -32,8 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,17 +50,18 @@ import io.github.maksimverzakov.hush.model.SoundType
 
 /**
  * Circular sound picker centered on the screen:
- * - Active sound icon (`32dp`) stacked cleanly on top
+ * - Stationary active sound icon (`32dp`) anchored cleanly on top with a calm in-place crossfade
  * - Active sound title (`headlineMedium`) dead-center below the icon, flanked by smaller,
  *   faded previous/next sound names melting into horizontal edge vignettes.
  *
- * Wraps circularly (`Plane ↔ White`) with smooth directional slide transitions.
+ * Wraps circularly (`Plane ↔ White`) with smooth directional slide transitions on the title row.
  */
 @Composable
 fun SoundCarousel(
     selectedSound: SoundType,
     onSelectSound: (SoundType) -> Unit,
     modifier: Modifier = Modifier,
+    titleDragOffsetPx: () -> Float = { 0f },
 ) {
     val sounds = SoundType.entries
     val count = sounds.size
@@ -68,21 +72,12 @@ fun SoundCarousel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Active sound icon stacked on top, gently sliding in sync with carousel direction
-        AnimatedContent(
+        // Stationary active sound icon anchored in place with a calm in-place crossfade
+        Crossfade(
             targetState = selectedSound,
-            transitionSpec = {
-                val delta = (targetState.ordinal - initialState.ordinal + count) % count
-                val forward = delta in 1..(count / 2)
-                val enter = slideInHorizontally(
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                ) { width -> if (forward) width / 2 else -width / 2 } + fadeIn(tween(220))
-                val exit = slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                ) { width -> if (forward) -width / 2 else width / 2 } + fadeOut(tween(180))
-                (enter togetherWith exit).using(SizeTransform(clip = false))
-            },
-            label = "soundIconSlide",
+            animationSpec = tween(durationMillis = 200),
+            modifier = Modifier.testTag("sound_carousel_icon"),
+            label = "soundIconCrossfade",
         ) { sound ->
             Icon(
                 painter = painterResource(sound.iconRes),
@@ -114,7 +109,12 @@ fun SoundCarousel(
                         fadeOut(animationSpec = tween(durationMillis = 180))
                     (enter togetherWith exit).using(SizeTransform(clip = false))
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        translationX = titleDragOffsetPx()
+                    }
+                    .testTag("sound_carousel_title_row"),
                 label = "soundCarouselSlide",
             ) { sound ->
                 val index = sounds.indexOf(sound)
