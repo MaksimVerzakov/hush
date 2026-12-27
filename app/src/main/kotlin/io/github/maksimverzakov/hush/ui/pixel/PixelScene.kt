@@ -28,8 +28,9 @@ class PixelScene(val grid: PixelGrid) {
         val edge = progress * 1.5f - 0.25f
         val cols = grid.cols
         val rows = grid.rows
+        val radius = grid.main.width / 2f
         for (y in 0 until rows) {
-            val dy = (y - rows / 2f) / QUIET_RADIUS_Y
+            val dy = y + 0.5f - grid.main.centerY
             for (x in 0 until cols) {
                 val i = y * cols + x
                 val swapped = progress > 0f &&
@@ -37,8 +38,7 @@ class PixelScene(val grid: PixelGrid) {
                 val cells = (if (swapped) second else first) ?: continue
                 if (cells[i].toInt() == 0) continue
                 if (density < 1f && PixelField.hash(x, y, 12) >= density) continue
-                val distance = hypot((x - cols / 2f) / QUIET_RADIUS_X, dy)
-                if (distance < 1.25f && PixelField.hash(x, y, 11) >= (distance - 0.95f) / 0.3f) continue
+                if (hypot(x + 0.5f - grid.main.centerX, dy) < radius) continue
                 argb[i] = ink
             }
         }
@@ -88,6 +88,10 @@ class PixelScene(val grid: PixelGrid) {
     }
 
     fun drawDisc(area: CellRect, radius: Int, color: Int) {
+        val clear = area.width / 2 + MARGIN
+        for (y in -clear until clear) for (x in -clear until clear) {
+            if (hypot(x + 0.5f, y + 0.5f) < clear) plot(area.centerX + x, area.centerY + y, 0)
+        }
         for (y in -radius until radius) for (x in -radius until radius) {
             if (hypot(x + 0.5f, y + 0.5f) < radius) plot(area.centerX + x, area.centerY + y, color)
         }
@@ -104,7 +108,5 @@ class PixelScene(val grid: PixelGrid) {
     private companion object {
         val SOUND_COUNT = SoundType.entries.size
         const val MARGIN = 2
-        const val QUIET_RADIUS_X = 39f
-        const val QUIET_RADIUS_Y = 41f
     }
 }

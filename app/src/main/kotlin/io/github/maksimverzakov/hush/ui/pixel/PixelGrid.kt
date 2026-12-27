@@ -21,6 +21,8 @@ data class PixelGrid(
     val rows: Int,
     /** Whole-number enlargement of text for people who use a large system font. */
     val textScale: Int,
+    /** The square around the main circle, which holds the icon, name and timer. The background stays out of it. */
+    val main: CellRect,
     val icon: CellRect,
     val name: CellRect,
     val timer: CellRect,
@@ -35,6 +37,9 @@ data class PixelGrid(
         const val NAME_CAP_HEIGHT = 10
         const val DIGIT_HEIGHT = 5
         const val BUTTON_SIZE = 28
+
+        /** Space between the two circles, so the background shows between them. */
+        const val CIRCLE_GAP = 8
         /** From the middle of the name to the middle of an arrow. The widest name reaches 21 cells. */
         const val ARROW_DISTANCE = 28
         private const val CELL_DP = 3.5f
@@ -67,11 +72,14 @@ data class PixelGrid(
 
             val s = if (fontScale >= LARGE_TEXT_FONT_SCALE) 2 else 1
             val textBlock = ICON_SIZE + 5 + NAME_CAP_HEIGHT * s + 7 + DIGIT_HEIGHT * s + 7 + DIGIT_HEIGHT * s
-            val stacked = textBlock + 10 + BUTTON_SIZE
-            // Short windows (landscape phones) put the button beside the text instead of below it.
+            val radius = if (s == 1) 38 else 47
+            val stacked = radius * 2 + CIRCLE_GAP + BUTTON_SIZE
+            // Short windows (landscape phones) put the button beside the main circle instead of below it.
             val sideBySide = bottom - top < stacked
             val centerX = if (sideBySide) left + (right - left) * 2 / 5 else (left + right) / 2
-            val start = (top + bottom - (if (sideBySide) textBlock else stacked)) / 2
+            val mainTop = (top + bottom - (if (sideBySide) radius * 2 else stacked)) / 2
+            val main = CellRect(centerX - radius, mainTop, radius * 2, radius * 2)
+            val start = main.centerY - textBlock / 2
 
             val icon = CellRect(centerX - ICON_SIZE / 2, start, ICON_SIZE, ICON_SIZE)
             val nameTop = start + ICON_SIZE + 5
@@ -82,9 +90,9 @@ data class PixelGrid(
             val preview = CellRect(centerX - 30, previewTop, 60, DIGIT_HEIGHT * s)
             val button = if (sideBySide) {
                 val x = left + (right - left) * 4 / 5
-                CellRect(x - BUTTON_SIZE / 2, (top + bottom - BUTTON_SIZE) / 2, BUTTON_SIZE, BUTTON_SIZE)
+                CellRect(x - BUTTON_SIZE / 2, main.centerY - BUTTON_SIZE / 2, BUTTON_SIZE, BUTTON_SIZE)
             } else {
-                CellRect(centerX - BUTTON_SIZE / 2, previewTop + DIGIT_HEIGHT * s + 10, BUTTON_SIZE, BUTTON_SIZE)
+                CellRect(centerX - BUTTON_SIZE / 2, mainTop + radius * 2 + CIRCLE_GAP, BUTTON_SIZE, BUTTON_SIZE)
             }
             // Arrows sit close to the name. Double-size names need that room, so there they flank the icon.
             val arrowTop = (if (s == 1) name else icon).centerY - touch / 2
@@ -93,6 +101,7 @@ data class PixelGrid(
                 cols = cols,
                 rows = rows,
                 textScale = s,
+                main = main,
                 icon = icon,
                 name = name,
                 timer = timer,

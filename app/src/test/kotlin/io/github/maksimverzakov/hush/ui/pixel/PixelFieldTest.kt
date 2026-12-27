@@ -11,8 +11,49 @@ class PixelFieldTest {
     private val width = 103
     private val height = 223
 
-    private fun draw(sound: SoundType, t: Double, w: Int = width, h: Int = height) =
-        ByteArray(w * h).also { PixelField.fill(sound, it, w, h, t) }
+    private fun space(w: Int = width, h: Int = height) = FieldSpace(w, h, w / 2, h * 2 / 5, 38)
+
+    private fun draw(
+        sound: SoundType,
+        t: Double,
+        w: Int = width,
+        h: Int = height,
+        emission: Emission = Emission.Always,
+    ) = ByteArray(w * h).also { PixelField.fill(sound, it, space(w, h), t, emission) }
+
+    @Test
+    fun pause_letsEverySoundRunOut_andResumeStartsItAgain() {
+        val paused = Emission.Always.pausedAt(40.0)
+        val resumed = paused.resumedAt(60.0)
+        for (sound in SoundType.entries) {
+            fun lit(t: Double, emission: Emission) = draw(sound, t, emission = emission).sum()
+            assertArrayEquals("$sound jumps on pause", draw(sound, 40.0), draw(sound, 40.0, emission = paused))
+            assertTrue("$sound keeps going", lit(42.0, paused) < lit(42.0, Emission.Always))
+            assertEquals("$sound never ends", 0, lit(80.0, paused))
+            assertTrue("$sound does not come back", lit(75.0, resumed) > 0)
+        }
+        assertEquals(0, draw(SoundType.RAIN, 40.0, emission = Emission.Never).sum())
+    }
+
+    @Test
+    fun secondPause_doesNotBringBackWhatTheFirstOneHeld() {
+        val emission = Emission.Always.pausedAt(10.0).resumedAt(12.0).pausedAt(13.0)
+        assertTrue(emission.includes(9.0) && emission.includes(12.5))
+        assertFalse(emission.includes(11.0) || emission.includes(14.0))
+    }
+
+    @Test
+    fun wombAndFan_comeFromTheMainCircle() {
+        val s = space()
+        for (sound in listOf(SoundType.WOMB, SoundType.FAN)) {
+            val cells = draw(sound, 40.0)
+            for (y in 0 until height) for (x in 0 until width) {
+                if (cells[y * width + x].toInt() == 0) continue
+                val distance = kotlin.math.hypot((x - s.centerX).toDouble(), (y - s.centerY).toDouble())
+                assertTrue("$sound draws inside the circle", distance > s.radius - 2)
+            }
+        }
+    }
 
     @Test
     fun everySound_staysSparseAndVisible() {
@@ -60,9 +101,11 @@ class PixelFieldTest {
 
     private fun ringRadii(t: Double): Set<Int> {
         val cells = draw(SoundType.WOMB, t)
-        // Straight above the centre, over a few columns so a gap in the ring does not hide it.
-        return (0 until height / 2 - 36).filter { y ->
-            (-3..3).any { cells[y * width + width / 2 + it].toInt() == 1 }
-        }.map { height / 2 - it }.filter { it < 80 }.toSet()
+        // Straight below the centre, over a few columns so a gap in the ring does not hide it.
+        // Only near the circle: farther out the rings are mostly gaps.
+        val center = space()
+        return (39..70).filter { r ->
+            (-3..3).any { cells[(center.centerY + r) * width + center.centerX + it].toInt() == 1 }
+        }.toSet()
     }
 }

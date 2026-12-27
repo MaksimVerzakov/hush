@@ -3,6 +3,7 @@ package io.github.maksimverzakov.hush.ui.components
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.util.LruCache
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -66,7 +67,9 @@ import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.HushUiState
 import io.github.maksimverzakov.hush.ui.formatRemainingTime
 import io.github.maksimverzakov.hush.ui.pixel.CellRect
+import io.github.maksimverzakov.hush.ui.pixel.Emission
 import io.github.maksimverzakov.hush.ui.pixel.FieldFrame
+import io.github.maksimverzakov.hush.ui.pixel.FieldSpace
 import io.github.maksimverzakov.hush.ui.pixel.PixelArt
 import io.github.maksimverzakov.hush.ui.pixel.PixelField
 import io.github.maksimverzakov.hush.ui.pixel.PixelGrid
@@ -150,14 +153,15 @@ private fun PixelPicture(
     val nameMorphs = rememberMorphs(nameSprites)
     val playMorph = remember { PixelMorph.between(PixelArt.play, PixelArt.pause) }
 
-    val density by animateFloatAsState(
-        targetValue = when {
-            !uiState.isVisualBackgroundEnabled -> 0f
-            !uiState.isPlaying -> PAUSED_DENSITY
-            uiState.isFadingOut -> FADING_DENSITY
-            else -> 1f
+    // On pause nothing new appears, and what is left keeps moving while it falls apart.
+    val isFieldActive = uiState.isPlaying && uiState.isVisualBackgroundEnabled
+    val density = animateFloatAsState(
+        targetValue = if (!isFieldActive) 0f else if (uiState.isFadingOut) FADING_DENSITY else 1f,
+        animationSpec = if (isFieldActive) {
+            tween(durationMillis = 700)
+        } else {
+            tween(durationMillis = DISSOLVE_MS, easing = FastOutLinearInEasing)
         },
-        animationSpec = tween(durationMillis = 500),
         label = "fieldDensity",
     )
     val playing by animateFloatAsState(
@@ -169,8 +173,8 @@ private fun PixelPicture(
     val frame by rememberFieldFrame(
         grid = grid,
         soundPosition = soundPosition,
-        isEnabled = uiState.isVisualBackgroundEnabled,
-        isPlaying = uiState.isPlaying,
+        isActive = isFieldActive,
+        density = { density.value },
         speed = if (uiState.isFadingOut) FADING_SPEED else 1.0,
     )
 
@@ -195,7 +199,7 @@ private fun PixelPicture(
         scene.clear()
 
         frame?.let {
-            scene.drawField(it, index, progress, density, colors.primary.copy(alpha = FIELD_ALPHA).toArgb())
+            scene.drawField(it, index, progress, density.value, colors.primary.copy(alpha = FIELD_ALPHA).toArgb())
         }
 
         fun drawChanging(sprites: List<Sprite>, morphs: List<PixelMorph>?, area: CellRect, color: Int) {
@@ -335,43 +339,50 @@ private fun rememberMorphs(sprites: List<Sprite>): List<PixelMorph>? {
 }
 
 /**
- * Draws background frames off the main thread, about [FRAME_MS] apart while playing. When paused, off
- * screen, switched off, or when the phone is set to remove animations, the picture holds still and
- * costs nothing.
+ * Draws background frames off the main thread, about [FRAME_MS] apart while the picture is moving.
+ * Once a pause has let it run out, or off screen, it costs nothing. When the phone is set to remove
+ * animations it holds still.
  */
 @Composable
 private fun rememberFieldFrame(
     grid: PixelGrid,
     soundPosition: () -> Float,
-    isEnabled: Boolean,
-    isPlaying: Boolean,
+    isActive: Boolean,
+    density: () -> Float,
     speed: Double,
 ): State<FieldFrame?> {
     val painter = remember(grid) { FieldPainter(grid) }
     val currentPosition by rememberUpdatedState(soundPosition)
-    val running by rememberUpdatedState(isPlaying)
+    val active by rememberUpdatedState(isActive)
+    val currentDensity by rememberUpdatedState(density)
     val currentSpeed by rememberUpdatedState(speed)
     val lifecycleOwner = LocalLifecycleOwner.current
     val isInspection = LocalInspectionMode.current
-    val clock = remember { FieldClock() }
+    val clock = remember { FieldClock(isActive) }
     val frame = remember(grid) {
-        mutableStateOf(if (isEnabled) painter.paint(soundsAt(soundPosition()), clock.seconds) else null)
+        mutableStateOf(if (isActive) painter.paint(soundsAt(soundPosition()), clock.seconds, Emission.Always) else null)
     }
 
-    LaunchedEffect(grid, isEnabled, isInspection, lifecycleOwner) {
-        if (!isEnabled || isInspection) return@LaunchedEffect
+    LaunchedEffect(isActive) { clock.setActive(isActive) }
+    LaunchedEffect(grid, isInspection, lifecycleOwner) {
+        if (isInspection) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
+                // Nothing to show: wait for playback, which then starts from an empty picture.
+                if (!active && currentDensity() <= 0f) clock.clear()
+                snapshotFlow { active || currentDensity() > 0f }.first { it }
                 val shown = soundsAt(currentPosition())
-                val moving = running && ValueAnimator.areAnimatorsEnabled()
+                val moving = ValueAnimator.areAnimatorsEnabled()
                 val started = System.nanoTime()
-                frame.value = withContext(Dispatchers.Default) { painter.paint(shown, clock.seconds) }
-                val changed = snapshotFlow { soundsAt(currentPosition()) to running }
+                val seconds = clock.seconds
+                val emission = if (moving) clock.emission else Emission.Always
+                frame.value = withContext(Dispatchers.Default) { painter.paint(shown, seconds, emission) }
+                val changed = snapshotFlow { soundsAt(currentPosition()) != shown || (!moving && !active) }
                 if (moving) {
-                    withTimeoutOrNull(FRAME_MS) { changed.first { it.first != shown || !it.second } }
+                    withTimeoutOrNull(FRAME_MS) { changed.first { it } }
                     clock.seconds += (System.nanoTime() - started).coerceAtMost(MAX_STEP_NANOS) / 1e9 * currentSpeed
                 } else {
-                    changed.first { it.first != shown || (it.second && ValueAnimator.areAnimatorsEnabled()) }
+                    changed.first { it }
                 }
             }
         }
@@ -379,18 +390,35 @@ private fun rememberFieldFrame(
     return frame
 }
 
-private class FieldClock(var seconds: Double = START_SECONDS)
+/** Time inside the background picture, and when it was silent. */
+private class FieldClock(private var active: Boolean) {
+    var seconds = START_SECONDS
+    var emission = if (active) Emission.Always else Emission.Never
+        private set
+
+    /** Forgets what was on its way when the sound stopped. */
+    fun clear() {
+        if (!active) emission = Emission.Never
+    }
+
+    fun setActive(value: Boolean) {
+        if (value == active) return
+        active = value
+        emission = if (value) emission.resumedAt(seconds) else emission.pausedAt(seconds)
+    }
+}
 
 /** Reuses three sets of buffers: one on screen, one possibly still being read, one being painted. */
 private class FieldPainter(private val grid: PixelGrid) {
+    private val space = FieldSpace(grid.cols, grid.rows, grid.main.centerX, grid.main.centerY, grid.main.width / 2)
     private val buffers = Array(3) { ByteArray(grid.cols * grid.rows) to ByteArray(grid.cols * grid.rows) }
     private var turn = 0
 
-    fun paint(sounds: Pair<Int, Int?>, seconds: Double): FieldFrame {
+    fun paint(sounds: Pair<Int, Int?>, seconds: Double, emission: Emission): FieldFrame {
         turn = (turn + 1) % buffers.size
         val (cells, secondCells) = buffers[turn]
-        PixelField.fill(SoundType.entries[sounds.first], cells, grid.cols, grid.rows, seconds)
-        sounds.second?.let { PixelField.fill(SoundType.entries[it], secondCells, grid.cols, grid.rows, seconds) }
+        PixelField.fill(SoundType.entries[sounds.first], cells, space, seconds, emission)
+        sounds.second?.let { PixelField.fill(SoundType.entries[it], secondCells, space, seconds, emission) }
         return FieldFrame(sounds.first, sounds.second, cells, secondCells)
     }
 }
@@ -548,7 +576,7 @@ private const val MAX_STEP_NANOS = 100_000_000L
 private const val START_SECONDS = 40.0
 private const val FIELD_ALPHA = 0.41f
 private const val PREVIEW_ALPHA = 0.48f
-private const val PAUSED_DENSITY = 0.35f
+private const val DISSOLVE_MS = 2_600
 private const val FADING_DENSITY = 0.55f
 private const val FADING_SPEED = 0.55
 private const val SETTLED = 0.002f

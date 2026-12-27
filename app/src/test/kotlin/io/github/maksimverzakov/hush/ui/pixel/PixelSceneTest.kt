@@ -80,6 +80,11 @@ class PixelSceneTest {
             for (i in drawn.indices) for (j in 0 until i) {
                 assertTrue("${drawn[i]} overlaps ${drawn[j]} on $w x $h", !overlap(drawn[i], drawn[j]))
             }
+            // Everything but the button belongs to the main circle, and the two circles never touch.
+            for (area in listOf(grid.icon, grid.name, grid.timer, grid.timerPreview)) {
+                assertTrue(area.top >= grid.main.top && area.top + area.height <= grid.main.top + grid.main.height)
+            }
+            assertTrue("circles touch on $w x $h", !overlap(grid.main, grid.button))
             if (grid.textScale == 1) {
                 // The widest name, Brown, reaches 21 cells to each side.
                 assertTrue(grid.previous.left + grid.previous.width <= grid.name.centerX - 21)
