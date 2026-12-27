@@ -22,6 +22,15 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
   - No ads, no in-app purchases, no accounts, no analytics, and no data collection.
   - Quiet on-screen reminder: *"Keep volume low near a baby"*.
 
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md) — Contributor & AI agent workflow rules
+- [`DESIGN.md`](DESIGN.md) — Dark-first Material 3 design system, tokens & component registry
+- [`SECURITY.md`](SECURITY.md) — Offline-first, zero-telemetry & Bluetooth audio safety policy
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Package layout, procedural DSP engine & foreground playback service
+- [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) — Plain-language privacy policy (Google Play ready)
+- [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Sideload APK QA checklist & Google Play release guide
+
 ## Building & Testing
 
 Requires JDK 17 and Android SDK (API 36).
