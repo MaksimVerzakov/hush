@@ -5,7 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.os.PowerManager
+import android.os.Looper
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.model.ThemeMode
@@ -25,9 +25,11 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.ShadowPowerManager
 
 /**
- * Verifies HushPreferences and HushPlaybackService lifecycle, lock-screen notification
- * content, wake-lock hygiene, and immediate pause on Bluetooth disconnect
- * (`ACTION_AUDIO_BECOMING_NOISY`).
+ * Verifies HushPreferences and HushPlaybackService lifecycle:
+ * - Persisting sound, timer, and paused remaining time across service/process restarts
+ * - Auto-resuming after transient audio focus loss (phone call / brief interruption)
+ * - Immediate pause & wake-lock release on Bluetooth disconnect (`ACTION_AUDIO_BECOMING_NOISY`)
+ * - Lock-screen notification metadata & minute-throttled countdown formatting
  */
 @RunWith(RobolectricTestRunner::class)
 class HushPlaybackServiceTest {
@@ -53,16 +55,22 @@ class HushPlaybackServiceTest {
     }
 
     @Test
-    fun preferencesPersistSoundAndThemeModeWithSafeDefaults() {
+    fun preferencesPersistSoundTimerRemainingAndThemeWithSafeDefaults() {
         val prefs = HushPreferences(context)
         assertEquals(SoundType.WHITE_NOISE, prefs.loadSound())
+        assertEquals(SleepTimerOption.ENDLESS, prefs.loadTimerOption())
+        assertEquals(null, prefs.loadPausedRemainingMs())
         assertEquals(ThemeMode.DARK, prefs.loadThemeMode())
 
         prefs.saveSound(SoundType.WOMB)
+        prefs.saveTimerOption(SleepTimerOption.THIRTY_MINUTES)
+        prefs.savePausedRemainingMs(1_719_000L)
         prefs.saveThemeMode(ThemeMode.LIGHT)
 
         val reloaded = HushPreferences(context)
         assertEquals(SoundType.WOMB, reloaded.loadSound())
+        assertEquals(SleepTimerOption.THIRTY_MINUTES, reloaded.loadTimerOption())
+        assertEquals(1_719_000L, reloaded.loadPausedRemainingMs())
         assertEquals(ThemeMode.LIGHT, reloaded.loadThemeMode())
     }
 
@@ -92,12 +100,74 @@ class HushPlaybackServiceTest {
         val notification = latestPostedNotification()
         assertEquals("Brown noise", notification.extras.getString(Notification.EXTRA_TITLE))
         val text = notification.extras.getString(Notification.EXTRA_TEXT).orEmpty()
-        assertTrue("Expected lock-screen countdown text, got '$text'", text.contains("left"))
+        assertTrue("Expected minute-formatted lock-screen countdown, got '$text'", text.contains("left"))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
 
         val wakeLock = ShadowPowerManager.getLatestWakeLock()
         assertNotNull("Expected PARTIAL_WAKE_LOCK while playing", wakeLock)
         assertTrue("WakeLock must be held while actively playing", wakeLock!!.isHeld)
+    }
+
+    @Test
+    fun transientAudioFocusLossPausesAndAutomaticallyResumesOnGain() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.RAIN,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+        assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val focusListener = shadowOf(audioManager).lastAudioFocusRequest.listener
+        assertNotNull("Expected audio focus listener to be registered", focusListener)
+
+        // Simulate brief 3-second interruption (phone call / navigation prompt)
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("Should pause during transient interruption", PlaybackRepository.snapshot.value.isPlaying)
+
+        // Interruption ends -> Android sends AUDIOFOCUS_GAIN -> playback MUST resume automatically
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Should automatically resume on AUDIOFOCUS_GAIN", PlaybackRepository.snapshot.value.isPlaying)
+    }
+
+    @Test
+    fun processDeathThenNotificationPlayRestoresSavedSoundTimerAndRemainingTime() {
+        // Persist Rain + 30 min timer with 28:39 (1,719,000 ms) remaining before process death
+        val prefs = HushPreferences(context)
+        prefs.saveSound(SoundType.RAIN)
+        prefs.saveTimerOption(SleepTimerOption.THIRTY_MINUTES)
+        prefs.savePausedRemainingMs(1_719_000L)
+
+        // Simulate fresh service startup after process kill with bare ACTION_PLAY (like tapping Play on notification)
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_PLAY),
+            0,
+            1,
+        )
+
+        val snapshot = PlaybackRepository.snapshot.value
+        assertTrue(snapshot.isPlaying)
+        assertEquals(SoundType.RAIN, snapshot.selectedSound)
+        assertEquals(SleepTimerOption.THIRTY_MINUTES, snapshot.selectedTimer)
+        val remaining = snapshot.remainingSeconds ?: 0L
+        assertTrue(
+            "Expected restored remaining time near 1719s (not reset to 1800s), got $remaining",
+            remaining in 1_715L..1_719L,
+        )
     }
 
     @Test
@@ -119,7 +189,7 @@ class HushPlaybackServiceTest {
 
         // Simulate JBL Bluetooth speaker disconnecting / powering off
         context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-        shadowOf(android.os.Looper.getMainLooper()).idle()
+        shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(
             "Playback must pause immediately when Bluetooth speaker disconnects",
@@ -170,7 +240,7 @@ class HushPlaybackServiceTest {
         val notification = latestPostedNotification()
         assertEquals("Womb", notification.extras.getString(Notification.EXTRA_TITLE))
         val text = notification.extras.getString(Notification.EXTRA_TEXT).orEmpty()
-        assertTrue("Expected 30-minute timer on lock screen, got '$text'", text.contains("left"))
+        assertTrue("Expected 30m timer on lock screen, got '$text'", text.contains("left"))
     }
 
     @Test

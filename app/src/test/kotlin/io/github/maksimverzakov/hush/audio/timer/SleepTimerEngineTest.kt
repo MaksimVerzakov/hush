@@ -98,4 +98,19 @@ class SleepTimerEngineTest {
         assertEquals(1f, engine.currentFadeGain(), 0.0001f)
         assertFalse(engine.isExpired())
     }
+
+    @Test
+    fun restore_preservesExactPausedRemainingTimeAcrossRestarts() {
+        var nowMs = 50_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        // Restored after process kill with 28:39 (1,719,000 ms) left of a 30-minute timer
+        engine.restore(SleepTimerOption.THIRTY_MINUTES, savedRemainingMs = 1_719_000L)
+        assertEquals(1_719L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        engine.onPlaybackStarted()
+        nowMs += 19_000L
+        assertEquals(1_700L, engine.currentRemainingSeconds())
+    }
 }

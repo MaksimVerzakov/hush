@@ -21,6 +21,22 @@ class SleepTimerEngine(
     private var deadlineMs: Long? = null
 
     /**
+     * Restores a persisted timer option and optional paused remaining milliseconds
+     * (e.g., after a service or process restart).
+     */
+    fun restore(savedOption: SleepTimerOption, savedRemainingMs: Long?) {
+        option = savedOption
+        val durationMs = savedOption.durationSeconds?.times(1_000L)
+        isRunning = false
+        deadlineMs = null
+        remainingMs = if (durationMs == null) {
+            null
+        } else {
+            savedRemainingMs?.takeIf { it in 1L..durationMs } ?: durationMs
+        }
+    }
+
+    /**
      * Configures a new sleep timer option.
      * If [currentlyPlaying] is true and [newOption] is timed, starts counting down immediately.
      */

@@ -64,4 +64,13 @@ class MergedManifestTest {
             flags and ApplicationInfo.FLAG_ALLOW_BACKUP,
         )
     }
+
+    @Test
+    fun mediaButtonReceiverIsRegisteredForBluetoothControls() {
+        val receiverInfo = context.packageManager.getReceiverInfo(
+            ComponentName(context, androidx.media.session.MediaButtonReceiver::class.java),
+            0,
+        )
+        assertTrue("MediaButtonReceiver must be exported to receive hardware media buttons", receiverInfo.exported)
+    }
 }

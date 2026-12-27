@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
+import kotlin.math.ceil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +31,27 @@ object PlaybackRepository {
     @Volatile
     var isServiceActive: Boolean = false
 
-    fun initializeSoundIfIdle(sound: SoundType) {
+    fun initializeFromPreferencesIfIdle(
+        sound: SoundType,
+        timer: SleepTimerOption,
+        pausedRemainingMs: Long?,
+    ) {
         _snapshot.update { current ->
-            if (!current.isPlaying) current.copy(selectedSound = sound) else current
+            if (current.isPlaying || isServiceActive) {
+                current
+            } else {
+                val remSeconds = when {
+                    timer == SleepTimerOption.ENDLESS -> null
+                    pausedRemainingMs != null && pausedRemainingMs > 0L ->
+                        ceil(pausedRemainingMs / 1_000.0).toLong()
+                    else -> timer.durationSeconds
+                }
+                current.copy(
+                    selectedSound = sound,
+                    selectedTimer = timer,
+                    remainingSeconds = remSeconds,
+                )
+            }
         }
     }
 
@@ -60,7 +79,11 @@ class ServicePlaybackController(context: Context) : PlaybackController {
     private val preferences = HushPreferences(appContext)
 
     init {
-        PlaybackRepository.initializeSoundIfIdle(preferences.loadSound())
+        PlaybackRepository.initializeFromPreferencesIfIdle(
+            sound = preferences.loadSound(),
+            timer = preferences.loadTimerOption(),
+            pausedRemainingMs = preferences.loadPausedRemainingMs(),
+        )
     }
 
     override val snapshot: StateFlow<PlaybackSnapshot>
@@ -97,6 +120,8 @@ class ServicePlaybackController(context: Context) : PlaybackController {
     }
 
     override fun selectTimer(option: SleepTimerOption) {
+        preferences.saveTimerOption(option)
+        preferences.savePausedRemainingMs(null)
         PlaybackRepository.update {
             it.copy(
                 selectedTimer = option,

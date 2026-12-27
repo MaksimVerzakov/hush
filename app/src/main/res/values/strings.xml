@@ -43,4 +43,6 @@
     <string name="notification_fading_out">Fading out · %1$s</string>
     <string name="notification_paused_timer">Paused · %1$s</string>
     <string name="notification_paused_endless">Paused · Endless</string>
+    <string name="notification_hours_minutes_left">%1$dh %2$dm left</string>
+    <string name="notification_minutes_left">%1$dm left</string>
 </resources>
