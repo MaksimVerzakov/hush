@@ -12,11 +12,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,12 +41,12 @@ import androidx.compose.ui.unit.dp
 import io.github.maksimverzakov.hush.model.SoundType
 
 /**
- * Circular horizontal sound picker centered on the screen.
+ * Circular sound picker centered on the screen:
+ * - Active sound icon (`32dp`) stacked cleanly on top
+ * - Active sound title (`headlineMedium`) dead-center below the icon, flanked by smaller,
+ *   faded previous/next sound names melting into horizontal edge vignettes.
  *
- * Displays the active sound with its icon dead-center, flanked by smaller, faded previous
- * and next sounds peeking from the left and right edges to afford horizontal swiping.
- * Wrapping from the last sound to the first (and vice versa) slides seamlessly in the
- * circular direction of travel.
+ * Wraps circularly (`Womb ↔ White noise`) with smooth directional slide transitions.
  */
 @Composable
 fun SoundCarousel(
@@ -59,135 +58,144 @@ fun SoundCarousel(
     val count = sounds.size
     val bgColor = MaterialTheme.colorScheme.background
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Active sound icon stacked on top
         AnimatedContent(
             targetState = selectedSound,
             transitionSpec = {
-                val delta = (targetState.ordinal - initialState.ordinal + count) % count
-                val forward = delta in 1..(count / 2)
-                val enter = slideInHorizontally(
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                ) { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 } +
-                    fadeIn(animationSpec = tween(durationMillis = 220))
-                val exit = slideOutHorizontally(
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                ) { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 } +
-                    fadeOut(animationSpec = tween(durationMillis = 180))
-                (enter togetherWith exit).using(SizeTransform(clip = false))
+                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
             },
-            modifier = Modifier.fillMaxWidth(),
-            label = "soundCarouselSlide",
+            label = "soundIconFade",
         ) { sound ->
-            val index = sounds.indexOf(sound)
-            val prevSound = sounds[(index - 1 + count) % count]
-            val nextSound = sounds[(index + 1) % count]
+            Icon(
+                painter = painterResource(sound.iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            )
+        }
 
-            Row(
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Horizontal circular title row: prev (faded) | active title | next (faded)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = selectedSound,
+                transitionSpec = {
+                    val delta = (targetState.ordinal - initialState.ordinal + count) % count
+                    val forward = delta in 1..(count / 2)
+                    val enter = slideInHorizontally(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 } +
+                        fadeIn(animationSpec = tween(durationMillis = 220))
+                    val exit = slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 } +
+                        fadeOut(animationSpec = tween(durationMillis = 180))
+                    (enter togetherWith exit).using(SizeTransform(clip = false))
+                },
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Previous sound peeking on the left (smaller, faded, tappable)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onSelectSound(prevSound) },
-                        )
-                        .padding(end = 18.dp, top = 8.dp, bottom = 8.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text(
-                        text = stringResource(prevSound.labelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.alpha(0.36f),
-                    )
-                }
+                label = "soundCarouselSlide",
+            ) { sound ->
+                val index = sounds.indexOf(sound)
+                val prevSound = sounds[(index - 1 + count) % count]
+                val nextSound = sounds[(index + 1) % count]
 
-                // Active sound: icon + full title centered
                 Row(
-                    modifier = Modifier
-                        .semantics(mergeDescendants = true) {
-                            selected = true
-                        },
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(sound.iconRes),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    // Previous sound peeking on the left (smaller, faded, tappable)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onSelectSound(prevSound) },
+                            )
+                            .padding(end = 20.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Text(
+                            text = stringResource(prevSound.labelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.alpha(0.36f),
+                        )
+                    }
+
+                    // Active sound title dead-center
                     Text(
                         text = stringResource(sound.labelRes),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false,
+                        modifier = Modifier.semantics {
+                            selected = true
+                        },
                     )
-                }
 
-                // Next sound peeking on the right (smaller, faded, tappable)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onSelectSound(nextSound) },
+                    // Next sound peeking on the right (smaller, faded, tappable)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onSelectSound(nextSound) },
+                            )
+                            .padding(start = 20.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = stringResource(nextSound.labelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.alpha(0.36f),
                         )
-                        .padding(start = 18.dp, top = 8.dp, bottom = 8.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        text = stringResource(nextSound.labelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier.alpha(0.36f),
-                    )
+                    }
                 }
             }
-        }
 
-        // Soft edge vignettes so peeking prev/next names melt smoothly into the dark canvas
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(44.dp)
-                .fillMaxHeight()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(bgColor, Color.Transparent),
+            // Soft edge vignettes so peeking prev/next names melt smoothly into the dark canvas
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(44.dp)
+                    .height(40.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(bgColor, Color.Transparent),
+                        ),
                     ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(44.dp)
-                .fillMaxHeight()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, bgColor),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(44.dp)
+                    .height(40.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, bgColor),
+                        ),
                     ),
-                ),
-        )
+            )
+        }
     }
 }

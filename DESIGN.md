@@ -60,8 +60,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `32sp` | `40sp` | `-0.3sp` | Active sound title (`Brown noise`) |
-| `headlineSmall` | Regular (400) | `22sp` | `30sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`) |
+| `headlineMedium` | Regular (400) | `32sp` | `36sp` | `-0.4sp` | Active sound title (`Brown noise`) |
+| `headlineSmall` | Regular (400) | `22sp` | `26sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.45× hierarchy ratio) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Secondary title scale |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
 | `bodyMedium` | Regular (400) | `14sp` | `20sp` | `0.2sp` | Faded prev/next sound previews and faded next timer preview below |
@@ -73,7 +73,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 ## 5. Geometry, Spacing & Motion
 
-- **Centered Focal Composition:** `SoundCarousel` → `6dp` → `SleepTimerDisplay` → `56dp` → `PlayPauseButton`, centered as one cohesive vertical group inside the full-screen 2D swipe surface.
+- **Centered Focal Composition:** `32dp` Icon → `12dp` → Sound title row (`prev | active | next`) → `2dp` → `SleepTimerDisplay` (tight editorial pairing) → `52dp` → `PlayPauseButton`, centered inside the full-screen 2D swipe surface.
 - **Circular Motion:**
   - `SoundCarousel`: `260ms` `FastOutSlowInEasing` full-width horizontal slide respecting circular wrap-around direction (`Womb → White noise` slides forward cleanly).
   - `SleepTimerDisplay`: `240ms` `FastOutSlowInEasing` vertical slide respecting circular wrap-around direction (`8:00:00 → ∞` slides upward cleanly).
@@ -88,7 +88,7 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `SoundCarousel` | Circular horizontal sound picker centered on screen: active sound icon (`26dp`) + title (`headlineMedium`) dead-center, flanked by smaller, faded previous/next sound labels melting into horizontal edge vignettes |
+| `SoundCarousel` | Circular sound picker centered on screen: active `32dp` icon stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
 | `SleepTimerDisplay` | Borderless digital timer directly below `SoundCarousel` (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`) that seamlessly becomes the live tabular countdown (`29:59`) on Play, with ONLY the next circular option faded below |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, `primary`) with a subtle low-luminance breathing halo while playing |
 

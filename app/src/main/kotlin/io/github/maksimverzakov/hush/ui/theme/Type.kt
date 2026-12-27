@@ -11,14 +11,14 @@ val HushTypography = Typography(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.3).sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 22.sp,
-        lineHeight = 30.sp,
+        lineHeight = 26.sp,
         letterSpacing = 0.sp,
     ),
     titleLarge = TextStyle(

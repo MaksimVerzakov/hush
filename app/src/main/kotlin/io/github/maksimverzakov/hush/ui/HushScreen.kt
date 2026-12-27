@@ -133,15 +133,15 @@ fun HushScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Centered sound carousel (prev | icon + active | next)
+            // Centered sound carousel (icon on top, prev | active | next below)
             SoundCarousel(
                 selectedSound = uiState.selectedSound,
                 onSelectSound = onSelectSound,
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // Paired directly below sound title: active timer (or live countdown) + faded next below
+            // Tightly coupled directly below sound title: active timer (or countdown) + faded next below
             SleepTimerDisplay(
                 selectedTimer = uiState.selectedTimer,
                 remainingSeconds = uiState.remainingSeconds,
@@ -149,7 +149,7 @@ fun HushScreen(
                 onSelectTimer = onSelectTimer,
             )
 
-            Spacer(modifier = Modifier.height(56.dp))
+            Spacer(modifier = Modifier.height(52.dp))
 
             // Primary Play/Pause button centered directly beneath in comfortable thumb reach
             PlayPauseButton(

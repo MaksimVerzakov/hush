@@ -99,7 +99,7 @@ fun SleepTimerDisplay(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Active duration or live ticking countdown
+            // Active duration or live ticking countdown (paired tightly beneath sound title)
             Text(
                 text = currentText,
                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -117,11 +117,10 @@ fun SleepTimerDisplay(
                         indication = null,
                         role = Role.Button,
                         onClick = { onSelectTimer(nextOption) },
-                    )
-                    .padding(vertical = 4.dp),
+                    ),
             )
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Next option preview below ONLY (smaller, faded, tappable)
             Text(
@@ -139,7 +138,7 @@ fun SleepTimerDisplay(
                         role = Role.Button,
                         onClick = { onSelectTimer(nextOption) },
                     )
-                    .padding(horizontal = 24.dp, vertical = 4.dp),
+                    .padding(horizontal = 24.dp, vertical = 2.dp),
             )
         }
     }
