@@ -136,154 +136,154 @@ fun HushScreen(
                 .fillMaxSize()
                 .systemBarsPadding()
                 .testTag("hush_gesture_surface")
-            .pointerInput(swipeThresholdPx, axisLockSlopPx) {
-                var totalX = 0f
-                var totalY = 0f
-                var lockedAxis = DragAxis.NONE
-                detectDragGestures(
-                    onDragStart = {
-                        totalX = 0f
-                        totalY = 0f
-                        lockedAxis = DragAxis.NONE
-                    },
-                    onDragCancel = {
-                        totalX = 0f
-                        totalY = 0f
-                        lockedAxis = DragAxis.NONE
-                        springBackOffsets()
-                    },
-                    onDrag = { _, dragAmount ->
-                        totalX += dragAmount.x
-                        totalY += dragAmount.y
-                        if (lockedAxis == DragAxis.NONE && max(abs(totalX), abs(totalY)) >= axisLockSlopPx) {
-                            lockedAxis = if (abs(totalX) >= abs(totalY)) {
+                .pointerInput(swipeThresholdPx, axisLockSlopPx) {
+                    var totalX = 0f
+                    var totalY = 0f
+                    var lockedAxis = DragAxis.NONE
+                    detectDragGestures(
+                        onDragStart = {
+                            totalX = 0f
+                            totalY = 0f
+                            lockedAxis = DragAxis.NONE
+                        },
+                        onDragCancel = {
+                            totalX = 0f
+                            totalY = 0f
+                            lockedAxis = DragAxis.NONE
+                            springBackOffsets()
+                        },
+                        onDrag = { _, dragAmount ->
+                            totalX += dragAmount.x
+                            totalY += dragAmount.y
+                            if (lockedAxis == DragAxis.NONE && max(abs(totalX), abs(totalY)) >= axisLockSlopPx) {
+                                lockedAxis = if (abs(totalX) >= abs(totalY)) {
+                                    DragAxis.HORIZONTAL
+                                } else {
+                                    DragAxis.VERTICAL
+                                }
+                            }
+                            when (lockedAxis) {
+                                DragAxis.HORIZONTAL -> {
+                                    val damped = maxHorizontalDragPx *
+                                        tanh((totalX / (maxHorizontalDragPx * 1.6f)).toDouble()).toFloat()
+                                    scope.launch { dragOffsetX.snapTo(damped) }
+                                }
+                                DragAxis.VERTICAL -> {
+                                    val damped = maxVerticalDragPx *
+                                        tanh((totalY / (maxVerticalDragPx * 1.6f)).toDouble()).toFloat()
+                                    scope.launch { dragOffsetY.snapTo(damped) }
+                                }
+                                DragAxis.NONE -> Unit
+                            }
+                        },
+                        onDragEnd = {
+                            val effectiveAxis = if (lockedAxis != DragAxis.NONE) {
+                                lockedAxis
+                            } else if (abs(totalX) >= abs(totalY)) {
                                 DragAxis.HORIZONTAL
                             } else {
                                 DragAxis.VERTICAL
                             }
-                        }
-                        when (lockedAxis) {
-                            DragAxis.HORIZONTAL -> {
-                                val damped = maxHorizontalDragPx *
-                                    tanh((totalX / (maxHorizontalDragPx * 1.6f)).toDouble()).toFloat()
-                                scope.launch { dragOffsetX.snapTo(damped) }
-                            }
-                            DragAxis.VERTICAL -> {
-                                val damped = maxVerticalDragPx *
-                                    tanh((totalY / (maxVerticalDragPx * 1.6f)).toDouble()).toFloat()
-                                scope.launch { dragOffsetY.snapTo(damped) }
-                            }
-                            DragAxis.NONE -> Unit
-                        }
-                    },
-                    onDragEnd = {
-                        val effectiveAxis = if (lockedAxis != DragAxis.NONE) {
-                            lockedAxis
-                        } else if (abs(totalX) >= abs(totalY)) {
-                            DragAxis.HORIZONTAL
-                        } else {
-                            DragAxis.VERTICAL
-                        }
 
-                        var committed = false
-                        if (effectiveAxis == DragAxis.HORIZONTAL) {
-                            val sounds = SoundType.entries
-                            val count = sounds.size
-                            val index = sounds.indexOf(currentSound)
-                            val nextIndex = when {
-                                totalX <= -swipeThresholdPx -> (index + 1) % count
-                                totalX >= swipeThresholdPx -> (index - 1 + count) % count
-                                else -> index
+                            var committed = false
+                            if (effectiveAxis == DragAxis.HORIZONTAL) {
+                                val sounds = SoundType.entries
+                                val count = sounds.size
+                                val index = sounds.indexOf(currentSound)
+                                val nextIndex = when {
+                                    totalX <= -swipeThresholdPx -> (index + 1) % count
+                                    totalX >= swipeThresholdPx -> (index - 1 + count) % count
+                                    else -> index
+                                }
+                                if (nextIndex != index) {
+                                    committed = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectSound(sounds[nextIndex])
+                                }
+                            } else {
+                                val timers = SleepTimerOption.entries
+                                val count = timers.size
+                                val index = timers.indexOf(currentTimer)
+                                val nextIndex = when {
+                                    totalY <= -swipeThresholdPx -> (index + 1) % count
+                                    totalY >= swipeThresholdPx -> (index - 1 + count) % count
+                                    else -> index
+                                }
+                                if (nextIndex != index) {
+                                    committed = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectTimer(timers[nextIndex])
+                                }
                             }
-                            if (nextIndex != index) {
-                                committed = true
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelectSound(sounds[nextIndex])
-                            }
-                        } else {
-                            val timers = SleepTimerOption.entries
-                            val count = timers.size
-                            val index = timers.indexOf(currentTimer)
-                            val nextIndex = when {
-                                totalY <= -swipeThresholdPx -> (index + 1) % count
-                                totalY >= swipeThresholdPx -> (index - 1 + count) % count
-                                else -> index
-                            }
-                            if (nextIndex != index) {
-                                committed = true
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelectTimer(timers[nextIndex])
-                            }
-                        }
 
-                        if (committed) {
-                            scope.launch { dragOffsetX.snapTo(0f) }
-                            scope.launch { dragOffsetY.snapTo(0f) }
+                            if (committed) {
+                                scope.launch { dragOffsetX.snapTo(0f) }
+                                scope.launch { dragOffsetY.snapTo(0f) }
+                            } else {
+                                springBackOffsets()
+                            }
+                            totalX = 0f
+                            totalY = 0f
+                            lockedAxis = DragAxis.NONE
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                // Centered sound carousel (stationary icon scrubbing live on drag, draggable title row below)
+                SoundCarousel(
+                    selectedSound = uiState.selectedSound,
+                    onSelectSound = onSelectSound,
+                    titleDragOffsetPx = { dragOffsetX.value },
+                    titleDragFraction = {
+                        if (maxHorizontalDragPx > 0f) {
+                            (-dragOffsetX.value / maxHorizontalDragPx).coerceIn(-1f, 1f)
                         } else {
-                            springBackOffsets()
+                            0f
                         }
-                        totalX = 0f
-                        totalY = 0f
-                        lockedAxis = DragAxis.NONE
                     },
                 )
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 520.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // Centered sound carousel (stationary icon scrubbing live on drag, draggable title row below)
-            SoundCarousel(
-                selectedSound = uiState.selectedSound,
-                onSelectSound = onSelectSound,
-                titleDragOffsetPx = { dragOffsetX.value },
-                titleDragFraction = {
-                    if (maxHorizontalDragPx > 0f) {
-                        (-dragOffsetX.value / maxHorizontalDragPx).coerceIn(-1f, 1f)
-                    } else {
-                        0f
-                    }
-                },
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Paired beneath sound title: active timer (or countdown) + faded next below
+                SleepTimerDisplay(
+                    selectedTimer = uiState.selectedTimer,
+                    remainingSeconds = uiState.remainingSeconds,
+                    isPlaying = uiState.isPlaying,
+                    isFadingOut = uiState.isFadingOut,
+                    onSelectTimer = onSelectTimer,
+                    modifier = Modifier.graphicsLayer {
+                        translationY = dragOffsetY.value
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Primary Play/Pause button centered directly beneath in comfortable thumb reach
+                PlayPauseButton(
+                    isPlaying = uiState.isPlaying,
+                    soundLabel = selectedSoundLabel,
+                    isFadingOut = uiState.isFadingOut,
+                    onClick = onTogglePlayback,
+                )
+            }
+
+            // Whisper-quiet top-right icon to toggle the 1-bit acoustic turbulence background
+            AmbientVisualToggleButton(
+                isEnabled = uiState.isVisualBackgroundEnabled,
+                onToggle = onToggleVisualBackground,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp),
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Paired beneath sound title: active timer (or countdown) + faded next below
-            SleepTimerDisplay(
-                selectedTimer = uiState.selectedTimer,
-                remainingSeconds = uiState.remainingSeconds,
-                isPlaying = uiState.isPlaying,
-                isFadingOut = uiState.isFadingOut,
-                onSelectTimer = onSelectTimer,
-                modifier = Modifier.graphicsLayer {
-                    translationY = dragOffsetY.value
-                },
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Primary Play/Pause button centered directly beneath in comfortable thumb reach
-            PlayPauseButton(
-                isPlaying = uiState.isPlaying,
-                soundLabel = selectedSoundLabel,
-                isFadingOut = uiState.isFadingOut,
-                onClick = onTogglePlayback,
-            )
-        }
-
-        // Whisper-quiet top-right icon to toggle the 1-bit acoustic turbulence background
-        AmbientVisualToggleButton(
-            isEnabled = uiState.isVisualBackgroundEnabled,
-            onToggle = onToggleVisualBackground,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 8.dp, end = 8.dp),
-        )
         }
     }
 }

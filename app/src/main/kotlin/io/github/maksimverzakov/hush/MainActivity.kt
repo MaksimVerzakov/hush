@@ -7,9 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.maksimverzakov.hush.ui.HushScreen
+import io.github.maksimverzakov.hush.ui.HushRoute
 import io.github.maksimverzakov.hush.ui.HushViewModel
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 
@@ -29,16 +27,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
             HushTheme {
-                HushScreen(
-                    uiState = uiState,
-                    onSelectSound = viewModel::selectSound,
-                    onTogglePlayback = viewModel::togglePlayback,
-                    onSelectTimer = viewModel::selectTimer,
-                    onToggleVisualBackground = viewModel::toggleVisualBackground,
-                )
+                HushRoute(viewModel = viewModel)
             }
         }
     }
