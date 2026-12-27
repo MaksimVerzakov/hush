@@ -1,8 +1,19 @@
 ## Summary
 <!-- Concise description of what this PR changes and why -->
 
-## Before / After Screenshots *(Required for any UI change — enforced by CI)*
-<!-- Capture via `adb exec-out screencap -p` or Compose preview, upload via `node scripts/upload-pr-screenshots.mjs <pr-number> before-main.png=... after-main.png=...`, and embed below -->
+## Before / After Screenshots *(Required for visual UI changes — enforced by CI)*
+<!--
+For visual UI changes:
+1. Render Before (main) and After (branch) headlessly with the SAME preview & viewport (no device needed):
+   android-cli preview render --build-working-dir <dir>/app --fqn <PreviewFqn> --output <out>
+2. Upload to pr-assets:
+   node scripts/upload-pr-screenshots.mjs <pr-number> before-<name>.png=... after-<name>.png=...
+3. Embed below using identical `width="260"` on both `<img>` tags so Before/After columns match visually.
+
+If this PR touches UI files with NO visual changes (e.g. haptics, TalkBack semantics, click/gesture logic), check the box below instead of uploading identical screenshots:
+-->
+- [ ] No visual changes *(reason: )*
+
 | Screen | Before (`main`) | After (PR) |
 | --- | :---: | :---: |
 | Main | <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/before-main.png?raw=true" width="260" />` --> | <!-- `<img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-XX/after-main.png?raw=true" width="260" />` --> |
