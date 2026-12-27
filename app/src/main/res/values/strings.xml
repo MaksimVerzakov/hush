@@ -16,19 +16,13 @@
     <string name="sound_short_rain">Rain</string>
     <string name="sound_short_womb">Womb</string>
 
-    <!-- Playback status -->
-    <string name="status_playing">Playing</string>
-    <string name="status_paused">Paused</string>
-    <string name="status_ready">Ready to play</string>
+    <!-- Playback controls -->
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="cd_play_sound">Play %1$s</string>
     <string name="cd_pause_sound">Pause %1$s</string>
 
     <!-- Sleep timer -->
-    <string name="timer_title">Sleep timer</string>
-    <string name="timer_fade_note">Fades out gently over the last minute</string>
-    <string name="timer_endless_note">Plays until you stop</string>
     <string name="timer_endless">Endless</string>
     <string name="timer_30m">30 min</string>
     <string name="timer_1h">1 hour</string>

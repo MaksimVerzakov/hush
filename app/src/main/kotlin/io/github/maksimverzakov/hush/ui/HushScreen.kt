@@ -114,20 +114,6 @@ fun HushScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(
-                        text = stringResource(
-                            if (uiState.isPlaying) R.string.status_playing else R.string.status_ready,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (uiState.isPlaying) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
                     AnimatedContent(
                         targetState = selectedSoundLabel,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },

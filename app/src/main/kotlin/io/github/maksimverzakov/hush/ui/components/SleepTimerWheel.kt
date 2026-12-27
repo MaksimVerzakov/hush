@@ -116,14 +116,6 @@ fun SleepTimerWheel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(R.string.timer_title),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,31 +189,27 @@ fun SleepTimerWheel(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Live countdown or calm fade-out note
-        val subtitleText = when {
-            isFadingOut && remainingSeconds != null ->
-                stringResource(R.string.notification_fading_out, formatRemainingTime(remainingSeconds))
-            isPlaying && isTimedActive && remainingSeconds != null ->
-                stringResource(R.string.timer_remaining_label, formatRemainingTime(remainingSeconds))
-            isTimedActive ->
-                stringResource(R.string.timer_fade_note)
-            else ->
-                stringResource(R.string.timer_endless_note)
+        // Reserve fixed height so layout never shifts when a live countdown appears
+        Box(
+            modifier = Modifier.height(22.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isPlaying && isTimedActive && remainingSeconds != null) {
+                Text(
+                    text = if (isFadingOut) {
+                        stringResource(R.string.notification_fading_out, formatRemainingTime(remainingSeconds))
+                    } else {
+                        formatRemainingTime(remainingSeconds)
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
-
-        Text(
-            text = subtitleText,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFeatureSettings = "tnum",
-            ),
-            color = if (isPlaying && isTimedActive) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
     }
 }
 

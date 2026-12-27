@@ -49,10 +49,11 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Fan").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Rain").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Womb").assertIsDisplayed()
-        composeRule.onNodeWithText("Sleep timer").assertIsDisplayed()
         composeRule.onNodeWithText("Endless").assertIsDisplayed()
         composeRule.onNodeWithText("30 min").assertIsDisplayed()
         composeRule.onNodeWithText("Keep volume low near a baby").assertIsDisplayed()
+        composeRule.onNodeWithText("Ready to play").assertDoesNotExist()
+        composeRule.onNodeWithText("Fades out gently over the last minute").assertDoesNotExist()
     }
 
     @Test
@@ -75,7 +76,7 @@ class HushScreenRobolectricTest {
 
         // Select 30 min on the inline scrollable timer wheel
         composeRule.onNodeWithText("30 min").performClick()
-        composeRule.onNodeWithText("30:00 left").assertIsDisplayed()
+        composeRule.onNodeWithText("30:00").assertIsDisplayed()
 
         // Theme toggle cycles Dark -> Light
         composeRule.onNodeWithContentDescription("Switch appearance (current: Dark theme)").performClick()
