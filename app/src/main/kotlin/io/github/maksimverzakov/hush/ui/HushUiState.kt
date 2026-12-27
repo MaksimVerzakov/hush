@@ -2,14 +2,12 @@ package io.github.maksimverzakov.hush.ui
 
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import io.github.maksimverzakov.hush.model.ThemeMode
 
 data class HushUiState(
     val selectedSound: SoundType = SoundType.WHITE_NOISE,
     val isPlaying: Boolean = false,
     val selectedTimer: SleepTimerOption = SleepTimerOption.ENDLESS,
     val remainingSeconds: Long? = null,
-    val themeMode: ThemeMode = ThemeMode.DARK,
 ) {
     val hasActiveTimer: Boolean
         get() = selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null

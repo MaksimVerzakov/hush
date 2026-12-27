@@ -24,7 +24,7 @@ class HushScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun displaysFiveSoundsTimerWheelAndBabyReminder() {
+    fun displaysSoundCarouselTimerAndPlayButtonWithoutHeader() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -33,18 +33,15 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Hush").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("White noise").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Brown noise").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Fan").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Rain").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Womb").assertIsDisplayed()
-        composeRule.onNodeWithText("Endless").assertIsDisplayed()
-        composeRule.onNodeWithText("Keep volume low near a baby").assertIsDisplayed()
+        composeRule.onNodeWithText("Hush").assertDoesNotExist()
+        composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Brown").assertIsDisplayed()
+        composeRule.onNodeWithText("∞").assertIsDisplayed()
+        composeRule.onNodeWithText("30:00").assertIsDisplayed()
     }
 
     @Test
-    fun selectingSoundAndTogglingPlayUpdatesUi() {
+    fun tappingNextSoundAndPlayUpdatesUi() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -53,10 +50,10 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Rain").performClick()
-        composeRule.onNodeWithContentDescription("Rain").assertIsSelected()
-        composeRule.onNodeWithContentDescription("Play Rain").performClick()
-        composeRule.onNodeWithContentDescription("Pause Rain").assertIsDisplayed()
+        composeRule.onNodeWithText("Brown").performClick()
+        composeRule.onNodeWithText("Brown").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Play Brown").performClick()
+        composeRule.onNodeWithContentDescription("Pause Brown").assertIsDisplayed()
     }
 
     private class FakeController : PlaybackController {

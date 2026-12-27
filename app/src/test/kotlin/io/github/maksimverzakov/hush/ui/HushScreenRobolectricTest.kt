@@ -28,9 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * JVM Compose UI tests (via Robolectric) verifying the redesigned Hush screen:
- * top icon-only 5-sound segmented bar, sentence-style sound + borderless countdown timer,
- * global 2D swipe switching (left/right for sounds, up/down for timer), and bottom Play/Pause.
+ * JVM Compose UI tests (via Robolectric) verifying the ultra-minimal always-dark UI:
+ * - No header, no theme picker, no baby-volume banner, no segmented bar
+ * - Circular sound carousel showing prev/active/next
+ * - Unified digital timer format (`∞`, `30:00`, `1:00:00`...) with only next option below
+ * - Global circular 2D swipe switching & live countdown on Play
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -40,7 +42,7 @@ class HushScreenRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun displaysFiveSoundIconsSentenceTimerAndBabyVolumeReminder() {
+    fun rendersMinimalHeaderlessScreenWithPrevNextSoundAndNextTimerPreview() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -49,48 +51,26 @@ class HushScreenRobolectricTest {
             }
         }
 
-        composeRule.onNodeWithText("Hush").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("White noise").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Brown noise").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Fan").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Rain").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Womb").assertIsDisplayed()
-        composeRule.onNodeWithText("White noise").assertIsDisplayed()
-        composeRule.onNodeWithText("Endless").assertIsDisplayed()
-        composeRule.onNodeWithText("Keep volume low near a baby").assertIsDisplayed()
+        // Stripped chrome: no header, no theme toggle, no baby warning, no helper copy
+        composeRule.onNodeWithText("Hush").assertDoesNotExist()
+        composeRule.onNodeWithText("Keep volume low near a baby").assertDoesNotExist()
         composeRule.onNodeWithText("Ready to play").assertDoesNotExist()
-        composeRule.onNodeWithText("Fades out gently over the last minute").assertDoesNotExist()
-    }
 
-    @Test
-    fun selectingTimerThenHittingPlayTurnsTimerIntoLiveCountdown() {
-        val viewModel = HushViewModel(FakeController())
+        // Active sound (White) flanked circularly by Womb (prev) and Brown (next)
+        composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Womb").assertIsDisplayed()
+        composeRule.onNodeWithText("Brown").assertIsDisplayed()
 
-        composeRule.setContent {
-            HushTheme {
-                HushRoute(viewModel = viewModel)
-            }
-        }
-
-        // Tap sound icon & cycle timer from Endless -> 30 minutes
-        composeRule.onNodeWithContentDescription("Brown noise").performClick()
-        composeRule.onNodeWithContentDescription("Brown noise").assertIsSelected()
-        composeRule.onNodeWithText("Endless").performClick()
-        composeRule.onNodeWithText("30 minutes").assertIsDisplayed()
-
-        // Hit Play -> "30 minutes" becomes the live countdown "30:00"
-        composeRule.onNodeWithContentDescription("Play Brown noise").performClick()
-        composeRule.onNodeWithContentDescription("Pause Brown noise").assertIsDisplayed()
+        // Active timer (∞) with ONLY next option (30:00) below
+        composeRule.onNodeWithText("∞").assertIsDisplayed()
         composeRule.onNodeWithText("30:00").assertIsDisplayed()
-
-        // Theme toggle cycles Dark -> Light
-        composeRule.onNodeWithContentDescription("Switch appearance (current: Dark theme)").performClick()
-        composeRule.onNodeWithContentDescription("Switch appearance (current: Light theme)").assertIsDisplayed()
+        composeRule.onNodeWithText("8:00:00").assertDoesNotExist()
     }
 
     @Test
-    fun globalSwipesSwitchSoundsHorizontallyAndTimerVertically() {
-        val viewModel = HushViewModel(FakeController())
+    fun circularSwipesWrapSoundsHorizontallyAndTimerVerticallyAndCountdownOnPlay() {
+        val controller = FakeController()
+        val viewModel = HushViewModel(controller)
 
         composeRule.setContent {
             HushTheme {
@@ -98,23 +78,32 @@ class HushScreenRobolectricTest {
             }
         }
 
-        // Horizontal swipe left/right switches sounds (White noise -> Brown noise -> Fan -> Brown noise)
-        composeRule.onNodeWithContentDescription("White noise").assertIsSelected()
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
-        composeRule.onNodeWithContentDescription("Brown noise").assertIsSelected()
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
-        composeRule.onNodeWithContentDescription("Fan").assertIsSelected()
+        // Swipe right from first sound (White) wraps circularly to last sound (Womb)
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeRight() }
-        composeRule.onNodeWithContentDescription("Brown noise").assertIsSelected()
+        composeRule.onNodeWithText("Womb").assertIsSelected()
 
-        // Vertical swipe up/down changes timer duration (Endless -> 30 minutes -> 1 hour -> 30 minutes)
-        composeRule.onNodeWithText("Endless").assertIsDisplayed()
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
-        composeRule.onNodeWithText("30 minutes").assertIsDisplayed()
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
-        composeRule.onNodeWithText("1 hour").assertIsDisplayed()
+        // Swipe left from Womb wraps back to White, then Brown
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("White").assertIsSelected()
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("Brown").assertIsSelected()
+
+        // Swipe down from ∞ wraps circularly to 8:00:00 (with ∞ peeking below)
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeDown() }
-        composeRule.onNodeWithText("30 minutes").assertIsDisplayed()
+        composeRule.onNodeWithText("8:00:00").assertIsDisplayed()
+        composeRule.onNodeWithText("∞").assertIsDisplayed()
+
+        // Swipe up twice: 8:00:00 -> ∞ -> 30:00 (with 1:00:00 peeking below)
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("30:00").assertIsDisplayed()
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
+
+        // Hit Play -> 30:00 seamlessly ticks down in place (e.g. 29:59)
+        composeRule.onNodeWithContentDescription("Play Brown").performClick()
+        composeRule.onNodeWithContentDescription("Pause Brown").assertIsDisplayed()
+        controller.emitRemaining(1_799L)
+        composeRule.onNodeWithText("29:59").assertIsDisplayed()
     }
 
     private class FakeController : PlaybackController {
@@ -136,6 +125,10 @@ class HushScreenRobolectricTest {
                     remainingSeconds = option.durationSeconds,
                 )
             }
+        }
+
+        fun emitRemaining(seconds: Long?) {
+            _snapshot.update { it.copy(remainingSeconds = seconds) }
         }
     }
 }

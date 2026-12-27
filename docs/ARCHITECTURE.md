@@ -15,8 +15,7 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 ├── MainActivity.kt                     # Edge-to-edge host, theme bar styling, optional Android 13+ notification prompt
 ├── model/
 │   ├── SoundType.kt                    # 5 v1 sounds (White noise, Brown noise, Fan, Rain, Womb)
-│   ├── SleepTimerOption.kt             # Endless, 30m, 1h, 2h, 4h, 8h + 60s fade-out constant
-│   └── ThemeMode.kt                    # DARK (default), LIGHT, SYSTEM
+│   └── SleepTimerOption.kt             # ∞, 30:00, 1:00:00, 2:00:00, 4:00:00, 8:00:00 + 60s fade-out constant
 ├── audio/
 │   ├── dsp/                            # Pure Kotlin, zero Android imports, zero hot-path allocations
 │   │   ├── FastRandom.kt               # Allocation-free xorshift64* PRNG (2^64 - 1 period)
@@ -31,13 +30,13 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 │       └── HushPreferences.kt          # Local SharedPreferences for last selected sound & theme mode
 └── ui/
     ├── theme/
-    │   ├── Color.kt                    # Bedside low-glare dark palette + optional warm alabaster light palette
+    │   ├── Color.kt                    # Always-dark bedside low-glare Material 3 palette
     │   ├── Type.kt                     # Material 3 typography scale
-    │   └── Theme.kt                    # HushTheme (defaults to ThemeMode.DARK)
+    │   └── Theme.kt                    # Always-dark HushTheme
     ├── components/
-    │   ├── SoundSegmentedBar.kt        # Top M3 icon-only SingleChoiceSegmentedButtonRow for the 5 sounds
-    │   ├── SleepTimerDisplay.kt        # Borderless sentence-style timer readout & live countdown
-    │   └── PlayPauseButton.kt          # Bottom-half morphing M3 circle/squircle play button + dim breathing halo
+    │   ├── SoundCarousel.kt            # Circular centered sound picker (prev | icon + active | next)
+    │   ├── SleepTimerDisplay.kt        # Borderless digital timer & live countdown + faded next below
+    │   └── PlayPauseButton.kt          # Morphing M3 circle/squircle play button + dim breathing halo
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
     └── HushScreen.kt                   # Stateless Compose screen + HushRoute + dark/light @Previews
