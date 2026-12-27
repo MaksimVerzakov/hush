@@ -71,6 +71,26 @@ class HushPlaybackServiceTest {
     }
 
     @Test
+    fun controllerIdleLaunchRestoresSavedTimerPresetFullDurationAndPausedRemaining() {
+        val prefs = HushPreferences(context)
+        prefs.saveSound(SoundType.RAIN)
+        prefs.saveTimerOption(SleepTimerOption.ONE_HOUR)
+        prefs.savePausedRemainingMs(null)
+
+        val freshController = ServicePlaybackController(context)
+        assertEquals(SoundType.RAIN, freshController.snapshot.value.selectedSound)
+        assertEquals(SleepTimerOption.ONE_HOUR, freshController.snapshot.value.selectedTimer)
+        assertEquals(3_600L, freshController.snapshot.value.remainingSeconds)
+
+        // When paused mid-countdown before process restart, idle launch restores remaining time
+        PlaybackRepository.set(PlaybackSnapshot())
+        prefs.savePausedRemainingMs(1_080_000L)
+        val resumedController = ServicePlaybackController(context)
+        assertEquals(SleepTimerOption.ONE_HOUR, resumedController.snapshot.value.selectedTimer)
+        assertEquals(1_080L, resumedController.snapshot.value.remainingSeconds)
+    }
+
+    @Test
     fun playActionStartsForegroundPublishesLockScreenNotificationAndAcquiresWakeLock() {
         val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
         serviceController = controller

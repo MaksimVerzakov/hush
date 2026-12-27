@@ -44,11 +44,13 @@
          before-paused.png=/path/to/before-paused.png \
          after-paused.png=/path/to/after-paused.png
        ```
-    3. Embed a **Before / After** comparison table in the PR body using GitHub's `?raw=true` blob URLs with **identical `width="260"`** attributes on every `<img>` tag (CI rejects missing/mismatched `width` attributes, mismatched source pixel dimensions, and byte-identical Before/After pairs):
+    3. Embed a **2-column `| Before | After |`** comparison table per state (with `### <State>` headings above) using GitHub's `?raw=true` blob URLs and **identical `width="260"`** attributes on every `<img>` tag (CI rejects 3+ column screenshot tables, missing/mismatched `width` attributes, mismatched source pixel dimensions, and byte-identical Before/After pairs so mobile and desktop GitHub always render 50/50 side-by-side comparisons):
        ```markdown
-       | Screen | Before (`main`) | After (PR) |
-       | --- | :---: | :---: |
-       | Paused | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/before-paused.png?raw=true" width="260" /> | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/after-paused.png?raw=true" width="260" /> |
+       ### Paused
+
+       | Before | After |
+       | :---: | :---: |
+       | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/before-paused.png?raw=true" width="260" /> | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/after-paused.png?raw=true" width="260" /> |
        ```
 
 ---
@@ -84,7 +86,7 @@
 - **Offline-First / Zero Telemetry:** Never add `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, analytics SDKs, crash reporters, ad networks, or in-app billing libraries. Any exception requires explicit user approval and updates to [`SECURITY.md`](./SECURITY.md) and [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md).
 - **Zero Recordings / Procedural Audio Only:** All sleep sounds in Hush are procedurally synthesized in pure Kotlin (`audio/dsp/`) so there are no loop seams and no third-party audio licenses to clear.
 - **Bluetooth Disconnect Safety:** Playback MUST pause and flush `AudioTrack` immediately on `AudioManager.ACTION_AUDIO_BECOMING_NOISY` so sound never jumps unexpectedly to the phone's built-in speaker when a Bluetooth speaker disconnects.
-- **Baby Safety & Store Compliance:** Preserve the quiet on-screen volume reminder (*"Keep volume low near a baby"*) and never make medical or *"proven to help babies sleep"* claims in the app or store listing.
+- **Baby Safety & Store Compliance:** Preserve the safe-volume note in [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md) and Play Store copy (keeping the dark bedside canvas free of permanent banners per [`DESIGN.md`](./DESIGN.md)), avoid sudden clicks/pops/volume spikes, and never make medical or *"proven to help babies sleep"* claims in the app or store listing.
 - **Version 1 Scope Guardrail:** Do not add sound mixing, saved mixes, heartbeat sound, or cry detection unless explicitly requested for a later version.
 - **Secret Hygiene:** Never commit `.env*`, signing keystores (`*.jks`, `*.keystore`, `*.p12`), `keystore.properties`, or credentials.
 

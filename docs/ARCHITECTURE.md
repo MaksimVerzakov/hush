@@ -27,7 +27,7 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 │   └── service/
 │       ├── HushPlaybackService.kt      # Foreground mediaPlayback Service + AudioTrack + WakeLock + MediaSession
 │       ├── PlaybackController.kt       # PlaybackSnapshot, PlaybackRepository StateFlow, PlaybackController boundary
-│       └── HushPreferences.kt          # Local SharedPreferences for last selected sound & theme mode
+│       └── HushPreferences.kt          # Local SharedPreferences for last sound, timer preset & paused countdown
 └── ui/
     ├── theme/
     │   ├── Color.kt                    # Always-dark bedside low-glare Material 3 palette

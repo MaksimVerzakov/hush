@@ -10,7 +10,7 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
   - Fan
   - Rain
   - Womb
-- **Single-sound playback** — calm, distraction-free dark-first Material 3 bedside UI (with optional light & system themes).
+- **Single-sound playback** — calm, distraction-free always-dark Material 3 bedside UI with circular 2D swipe gestures (left/right for sounds, up/down for timer).
 - **Endless playback & sleep timer** — play endlessly or set a timer for `30 min`, `1 hour`, `2 hours`, `4 hours`, or `8 hours` with a smooth 1-minute fade-out.
 - **Lock screen & Bluetooth friendly**:
   - Keeps playing with the screen locked or the app closed via a `mediaPlayback` foreground service.
@@ -18,8 +18,8 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
   - Immediately pauses and flushes audio if a Bluetooth speaker (e.g., JBL) disconnects so noise never jumps to the phone's built-in speaker.
 - **100% offline & free**:
   - Zero `INTERNET` or network permissions.
-  - No ads, no in-app purchases, no accounts, no analytics, and no data collection.
-  - Quiet on-screen reminder: *"Keep volume low near a baby"*.
+  - No ads, no in-app purchases, no accounts, no analytics, no runtime permissions, and no data collection.
+  - Safe-volume guidance in [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) and store listing (zero nagging banners on the dark bedside screen).
 
 ## Documentation
 

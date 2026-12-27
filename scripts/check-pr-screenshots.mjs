@@ -138,6 +138,20 @@ if (!hasBefore || !hasAfter) {
   );
 }
 
+// Ensure every screenshot table row uses a 2-column `| Before | After |` layout so mobile GitHub renders 50/50 widths
+for (const line of cleanBody.split(/\r?\n/)) {
+  if (!line.includes('blob/pr-assets/')) continue;
+  const trimmed = line.trim();
+  if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+    const cells = trimmed.slice(1, -1).split('|');
+    if (cells.length !== 2) {
+      fail(
+        'Use 2-column `| Before | After |` tables (with `### <State>` headings above) instead of 3+ column tables so Before/After images render at identical 50/50 width on mobile GitHub.',
+      );
+    }
+  }
+}
+
 // Reject raw markdown image syntax for pr-assets so widths are explicitly matched via <img>
 if (/!\[[^\]]*\]\([^)]*blob\/pr-assets\/[^)]+\)/i.test(cleanBody)) {
   fail(
