@@ -84,6 +84,9 @@ class SleepTimerEngine(
         remainingMs = option.durationSeconds?.times(1_000L)
     }
 
+    /** Returns total duration in milliseconds for a timed preset, or null when endless. */
+    fun totalDurationMs(): Long? = option.durationSeconds?.times(1_000L)
+
     /** Returns remaining milliseconds, or null when [option] is [SleepTimerOption.ENDLESS]. */
     fun currentRemainingMs(): Long? {
         if (option == SleepTimerOption.ENDLESS) return null
@@ -93,6 +96,33 @@ class SleepTimerEngine(
         } else {
             remainingMs
         }
+    }
+
+    /** Returns elapsed milliseconds for a timed preset, or null when endless. */
+    fun currentElapsedMs(): Long? {
+        val total = totalDurationMs() ?: return null
+        val rem = currentRemainingMs() ?: return null
+        return (total - rem).coerceIn(0L, total)
+    }
+
+    /**
+     * Adjusts a timed countdown to the requested [elapsedMs] position (e.g., from the
+     * lock-screen media seek bar). Keeps at least 1 second remaining so scrubbing to the
+     * end transitions cleanly instead of hard-chopping audio mid-drag.
+     */
+    fun seekToElapsedMs(elapsedMs: Long) {
+        val total = totalDurationMs() ?: return
+        val maxElapsed = (total - MIN_SEEK_REMAINING_MS).coerceAtLeast(0L)
+        val clampedElapsed = elapsedMs.coerceIn(0L, maxElapsed)
+        val newRemaining = (total - clampedElapsed).coerceIn(1L, total)
+        remainingMs = newRemaining
+        if (isRunning) {
+            deadlineMs = clockMs() + newRemaining
+        }
+    }
+
+    companion object {
+        private const val MIN_SEEK_REMAINING_MS = 1_000L
     }
 
     /** Returns remaining whole seconds (rounded up while > 0), or null when endless. */

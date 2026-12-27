@@ -6,12 +6,15 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import android.support.v4.media.MediaMetadataCompat
+import android.support.v4.media.session.PlaybackStateCompat
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -114,10 +117,41 @@ class HushPlaybackServiceTest {
         assertTrue(PlaybackRepository.isServiceActive)
 
         val notification = latestPostedNotification()
-        assertEquals("Brown", notification.extras.getString(Notification.EXTRA_TITLE))
-        val text = notification.extras.getString(Notification.EXTRA_TEXT).orEmpty()
-        assertTrue("Expected minute-formatted lock-screen countdown, got '$text'", text.contains("left"))
+        assertEquals("Brown noise", notification.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("2 hours", notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+        assertNull("Background artwork should be omitted", notification.getLargeIcon())
+        assertEquals("Expected Prev, Play/Pause, Next notification actions", 3, notification.actions?.size)
+
+        val metadata = service.lastPublishedMetadata
+        assertNotNull("Expected MediaMetadata on session", metadata)
+        assertEquals("Brown noise", metadata!!.getString(MediaMetadataCompat.METADATA_KEY_TITLE))
+        assertEquals("2 hours", metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST))
+        assertNull(
+            "Background album art should be omitted",
+            metadata.getBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART),
+        )
+        assertEquals(
+            SleepTimerOption.TWO_HOURS.durationSeconds!! * 1_000L,
+            metadata.getLong(MediaMetadataCompat.METADATA_KEY_DURATION),
+        )
+
+        val playbackState = service.lastPublishedPlaybackState
+        assertNotNull("Expected PlaybackState on session", playbackState)
+        assertTrue(
+            "Expected ACTION_SKIP_TO_PREVIOUS",
+            (playbackState!!.actions and PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS) != 0L,
+        )
+        assertTrue(
+            "Expected ACTION_SKIP_TO_NEXT",
+            (playbackState.actions and PlaybackStateCompat.ACTION_SKIP_TO_NEXT) != 0L,
+        )
+        assertTrue(
+            "Expected ACTION_SEEK_TO for timed wave progress",
+            (playbackState.actions and PlaybackStateCompat.ACTION_SEEK_TO) != 0L,
+        )
+        assertEquals(PlaybackStateCompat.STATE_PLAYING, playbackState.state)
+        assertTrue("Expected non-negative elapsed position", playbackState.position >= 0L)
 
         val wakeLock = ShadowPowerManager.getLatestWakeLock()
         assertNotNull("Expected PARTIAL_WAKE_LOCK while playing", wakeLock)
@@ -218,7 +252,7 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Rain", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("Paused · ∞", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Endless", notification.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
@@ -255,8 +289,101 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Womb", notification.extras.getString(Notification.EXTRA_TITLE))
-        val text = notification.extras.getString(Notification.EXTRA_TEXT).orEmpty()
-        assertTrue("Expected 30m timer on lock screen, got '$text'", text.contains("left"))
+        assertEquals("30 min", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals(
+            SleepTimerOption.THIRTY_MINUTES.durationSeconds!! * 1_000L,
+            service.lastPublishedMetadata!!.getLong(MediaMetadataCompat.METADATA_KEY_DURATION),
+        )
+    }
+
+    @Test
+    fun previousAndNextActionsCycleSoundsCircularlyWithFullNotificationNames() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.WHITE_NOISE,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+        assertEquals("White noise", latestPostedNotification().extras.getString(Notification.EXTRA_TITLE))
+
+        // Endless timer omits duration and seek action so no fake progress bar is shown
+        assertEquals(0L, service.lastPublishedMetadata!!.getLong(MediaMetadataCompat.METADATA_KEY_DURATION))
+        assertEquals(
+            0L,
+            service.lastPublishedPlaybackState!!.actions and PlaybackStateCompat.ACTION_SEEK_TO,
+        )
+
+        // Previous from White noise wraps circularly to Plane
+        service.onStartCommand(
+            Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_PREVIOUS_SOUND),
+            0,
+            2,
+        )
+        assertEquals(SoundType.PLANE, PlaybackRepository.snapshot.value.selectedSound)
+        assertEquals("Plane", latestPostedNotification().extras.getString(Notification.EXTRA_TITLE))
+
+        // Next from Plane wraps back to White noise, then Pink noise, then Brown noise
+        service.onStartCommand(
+            Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_NEXT_SOUND),
+            0,
+            3,
+        )
+        assertEquals(SoundType.WHITE_NOISE, PlaybackRepository.snapshot.value.selectedSound)
+        assertEquals("White noise", latestPostedNotification().extras.getString(Notification.EXTRA_TITLE))
+
+        service.onStartCommand(
+            Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_NEXT_SOUND),
+            0,
+            4,
+        )
+        assertEquals(SoundType.PINK_NOISE, PlaybackRepository.snapshot.value.selectedSound)
+        assertEquals("Pink noise", latestPostedNotification().extras.getString(Notification.EXTRA_TITLE))
+
+        service.onStartCommand(
+            Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_NEXT_SOUND),
+            0,
+            5,
+        )
+        assertEquals(SoundType.BROWN_NOISE, PlaybackRepository.snapshot.value.selectedSound)
+        assertEquals("Brown noise", latestPostedNotification().extras.getString(Notification.EXTRA_TITLE))
+
+        // Short in-app labels stay concise while notification labels keep "noise"
+        assertEquals("White", context.getString(SoundType.WHITE_NOISE.labelRes))
+        assertEquals("Pink", context.getString(SoundType.PINK_NOISE.labelRes))
+        assertEquals("Brown", context.getString(SoundType.BROWN_NOISE.labelRes))
+    }
+
+    @Test
+    fun seekingTimedPlaybackUpdatesRemainingCountdownAndPlaybackPosition() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.RAIN,
+                timer = SleepTimerOption.THIRTY_MINUTES,
+            ),
+            0,
+            1,
+        )
+
+        // Scrub to 20 minutes elapsed (10 minutes remaining)
+        service.handleSeekTo(20L * 60L * 1_000L)
+
+        val remaining = PlaybackRepository.snapshot.value.remainingSeconds ?: 0L
+        assertTrue("Expected ~600s remaining after seek, got $remaining", remaining in 598L..600L)
+        val position = service.lastPublishedPlaybackState!!.position
+        assertTrue("Expected ~1,200,000ms playback position, got $position", position in 1_199_000L..1_201_000L)
+        assertEquals("30 min", latestPostedNotification().extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
