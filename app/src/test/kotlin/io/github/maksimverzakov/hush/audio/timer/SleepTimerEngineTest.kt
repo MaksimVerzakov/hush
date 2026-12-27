@@ -1,0 +1,101 @@
+package io.github.maksimverzakov.hush.audio.timer
+
+import io.github.maksimverzakov.hush.model.SleepTimerOption
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SleepTimerEngineTest {
+
+    @Test
+    fun endlessTimer_neverExpiresAndMaintainsFullGain() {
+        var nowMs = 1_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.onPlaybackStarted()
+        assertNull(engine.currentRemainingMs())
+        assertNull(engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+        assertEquals(1f, engine.currentFadeGain(), 0.0001f)
+
+        // Advance 24 hours
+        nowMs += 24L * 60L * 60L * 1_000L
+        assertFalse(engine.isExpired())
+        assertEquals(1f, engine.currentFadeGain(), 0.0001f)
+    }
+
+    @Test
+    fun timedSession_countsDownFadesOverLastMinuteAndExpires() {
+        var nowMs = 10_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.selectOption(SleepTimerOption.THIRTY_MINUTES, currentlyPlaying = false)
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        engine.onPlaybackStarted()
+
+        // 28 minutes elapsed -> 2 minutes remaining -> full volume
+        nowMs += 28L * 60L * 1_000L
+        assertEquals(120L, engine.currentRemainingSeconds())
+        assertEquals(1f, engine.currentFadeGain(), 0.0001f)
+        assertFalse(engine.isExpired())
+
+        // 29 minutes 30 seconds elapsed -> 30s remaining -> midpoint of 1-minute fade-out
+        nowMs += 90_000L
+        assertEquals(30L, engine.currentRemainingSeconds())
+        assertEquals(0.5f, engine.currentFadeGain(), 0.01f)
+        assertFalse(engine.isExpired())
+
+        // Final 30 seconds elapsed -> expired & gain 0
+        nowMs += 30_000L
+        assertTrue(engine.isExpired())
+        assertEquals(0L, engine.currentRemainingSeconds())
+        assertEquals(0f, engine.currentFadeGain(), 0.0001f)
+
+        // Expiry resets to configured option duration for next session
+        engine.onTimerExpired()
+        assertFalse(engine.isExpired())
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+    }
+
+    @Test
+    fun pauseAndResume_preservesExactRemainingTime() {
+        var nowMs = 5_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.selectOption(SleepTimerOption.ONE_HOUR, currentlyPlaying = true)
+
+        // Play for 10 minutes
+        nowMs += 600_000L
+        assertEquals(3_000L, engine.currentRemainingSeconds())
+
+        // Pause for 45 minutes — remaining time must freeze
+        engine.onPlaybackPaused()
+        nowMs += 2_700_000L
+        assertEquals(3_000L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        // Resume and play 100 more seconds
+        engine.onPlaybackStarted()
+        nowMs += 100_000L
+        assertEquals(2_900L, engine.currentRemainingSeconds())
+    }
+
+    @Test
+    fun switchingToEndlessWhilePlaying_clearsDeadlineImmediately() {
+        var nowMs = 0L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.selectOption(SleepTimerOption.THIRTY_MINUTES, currentlyPlaying = true)
+        nowMs += 1_750_000L // 50s left (in fade-out)
+        assertTrue(engine.currentFadeGain() < 1f)
+
+        engine.selectOption(SleepTimerOption.ENDLESS, currentlyPlaying = true)
+        assertNull(engine.currentRemainingSeconds())
+        assertEquals(1f, engine.currentFadeGain(), 0.0001f)
+        assertFalse(engine.isExpired())
+    }
+}
