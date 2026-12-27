@@ -10,21 +10,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
-import io.github.maksimverzakov.hush.audio.service.PlaybackController
-import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
-import io.github.maksimverzakov.hush.model.SleepTimerOption
-import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +40,7 @@ class HushScreenRobolectricTest {
 
     @Test
     fun rendersMinimalHeaderlessScreenWithPrevNextSoundAndNextTimerPreview() {
-        val viewModel = HushViewModel(FakeController())
+        val viewModel = HushViewModel(FakePlaybackController())
 
         composeRule.setContent {
             HushTheme {
@@ -73,7 +66,7 @@ class HushScreenRobolectricTest {
 
     @Test
     fun circularSwipesWrapSoundsHorizontallyAndTimerVerticallyAndCountdownOnPlay() {
-        val controller = FakeController()
+        val controller = FakePlaybackController()
         val viewModel = HushViewModel(controller)
 
         composeRule.setContent {
@@ -112,7 +105,7 @@ class HushScreenRobolectricTest {
 
     @Test
     fun pausedMidCountdownPreservesRemainingTimeAndPreventsAccidentalActiveTapReset() {
-        val controller = FakeController()
+        val controller = FakePlaybackController()
         val viewModel = HushViewModel(controller)
 
         composeRule.setContent {
@@ -160,7 +153,7 @@ class HushScreenRobolectricTest {
 
     @Test
     fun horizontalDragMovesTitleRowWhileKeepingSoundIconStationary() {
-        val viewModel = HushViewModel(FakeController())
+        val viewModel = HushViewModel(FakePlaybackController())
 
         composeRule.setContent {
             HushTheme {
@@ -195,7 +188,7 @@ class HushScreenRobolectricTest {
 
     @Test
     fun topRightAmbientVisualToggle_switchesBackgroundAnimationOnAndOff() {
-        val viewModel = HushViewModel(FakeController())
+        val viewModel = HushViewModel(FakePlaybackController())
 
         composeRule.setContent {
             HushTheme {
@@ -218,29 +211,28 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed()
     }
 
-    private class FakeController : PlaybackController {
-        private val _snapshot = MutableStateFlow(PlaybackSnapshot())
-        override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
+    @Test
+    fun tappingPreviousSoundWrapsAndDiagonalDragLocksToDominantAxis() {
+        val viewModel = HushViewModel(FakePlaybackController())
 
-        override fun selectSound(sound: SoundType) {
-            _snapshot.update { it.copy(selectedSound = sound) }
-        }
-
-        override fun togglePlayback() {
-            _snapshot.update { it.copy(isPlaying = !it.isPlaying) }
-        }
-
-        override fun selectTimer(option: SleepTimerOption) {
-            _snapshot.update {
-                it.copy(
-                    selectedTimer = option,
-                    remainingSeconds = option.durationSeconds,
-                )
+        composeRule.setContent {
+            HushTheme {
+                HushRoute(viewModel = viewModel)
             }
         }
 
-        fun emitRemaining(seconds: Long?) {
-            _snapshot.update { it.copy(remainingSeconds = seconds) }
+        // Tapping accessible Previous sound wraps circularly White -> Plane
+        composeRule.onNodeWithContentDescription("Previous sound: Plane").performClick()
+        composeRule.onNodeWithText("Plane").assertIsSelected()
+
+        // Diagonal drag dominated by horizontal motion locks horizontal: switches sound, preserves timer
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput {
+            swipe(
+                start = center,
+                end = Offset(x = center.x - 240f, y = center.y - 60f),
+            )
         }
+        composeRule.onNodeWithText("White").assertIsSelected()
+        composeRule.onNodeWithText("∞").assertIsDisplayed()
     }
 }

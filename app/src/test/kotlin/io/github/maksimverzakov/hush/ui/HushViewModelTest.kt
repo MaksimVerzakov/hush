@@ -1,15 +1,9 @@
 package io.github.maksimverzakov.hush.ui
 
-import io.github.maksimverzakov.hush.audio.service.PlaybackController
-import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -138,29 +132,49 @@ class HushViewModelTest {
         assertEquals("8:00:00", formatRemainingTime(28_800L))
     }
 
-    private class FakePlaybackController : PlaybackController {
-        private val _snapshot = MutableStateFlow(PlaybackSnapshot())
-        override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
-
-        override fun selectSound(sound: SoundType) {
-            _snapshot.update { it.copy(selectedSound = sound) }
-        }
-
-        override fun togglePlayback() {
-            _snapshot.update { it.copy(isPlaying = !it.isPlaying) }
-        }
-
-        override fun selectTimer(option: SleepTimerOption) {
-            _snapshot.update {
-                it.copy(
-                    selectedTimer = option,
-                    remainingSeconds = option.durationSeconds,
-                )
-            }
-        }
-
-        fun emitRemaining(seconds: Long?) {
-            _snapshot.update { it.copy(remainingSeconds = seconds) }
-        }
+    @Test
+    fun isFadingOut_respectsExactBoundariesAndPlayingState() {
+        assertFalse(
+            HushUiState(
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.ENDLESS,
+                remainingSeconds = 30L,
+            ).isFadingOut,
+        )
+        assertFalse(
+            HushUiState(
+                isPlaying = false,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 30L,
+            ).isFadingOut,
+        )
+        assertFalse(
+            HushUiState(
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 0L,
+            ).isFadingOut,
+        )
+        assertTrue(
+            HushUiState(
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 1L,
+            ).isFadingOut,
+        )
+        assertTrue(
+            HushUiState(
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 60L,
+            ).isFadingOut,
+        )
+        assertFalse(
+            HushUiState(
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 61L,
+            ).isFadingOut,
+        )
     }
 }
