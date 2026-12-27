@@ -84,7 +84,7 @@ fun SoundCarousel(
             )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Horizontal circular title row: prev (faded) | active title | next (faded)
         Box(
@@ -148,7 +148,7 @@ fun SoundCarousel(
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip,
-                            modifier = Modifier.alpha(0.36f),
+                            modifier = Modifier.alpha(0.52f),
                         )
                     }
 
@@ -191,7 +191,7 @@ fun SoundCarousel(
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip,
-                            modifier = Modifier.alpha(0.36f),
+                            modifier = Modifier.alpha(0.52f),
                         )
                     }
                 }

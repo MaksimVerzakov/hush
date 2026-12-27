@@ -139,13 +139,14 @@ fun HushScreen(
                 onSelectSound = onSelectSound,
             )
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Tightly coupled directly below sound title: active timer (or countdown) + faded next below
+            // Paired beneath sound title: active timer (or countdown) + faded next below
             SleepTimerDisplay(
                 selectedTimer = uiState.selectedTimer,
                 remainingSeconds = uiState.remainingSeconds,
                 isPlaying = uiState.isPlaying,
+                isFadingOut = uiState.isFadingOut,
                 onSelectTimer = onSelectTimer,
             )
 
@@ -155,6 +156,7 @@ fun HushScreen(
             PlayPauseButton(
                 isPlaying = uiState.isPlaying,
                 soundLabel = selectedSoundLabel,
+                isFadingOut = uiState.isFadingOut,
                 onClick = onTogglePlayback,
             )
         }
