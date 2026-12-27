@@ -1,5 +1,8 @@
 package io.github.maksimverzakov.hush.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +39,11 @@ import io.github.maksimverzakov.hush.ui.components.SleepTimerDisplay
 import io.github.maksimverzakov.hush.ui.components.SoundCarousel
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.tanh
+import kotlinx.coroutines.launch
+
+private enum class DragAxis { NONE, HORIZONTAL, VERTICAL }
 
 @Composable
 fun HushRoute(
@@ -64,10 +75,27 @@ fun HushScreen(
     val currentOnSelectSound by rememberUpdatedState(onSelectSound)
     val currentOnSelectTimer by rememberUpdatedState(onSelectTimer)
     val haptic = LocalHapticFeedback.current
-    val swipeThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { 52.dp.toPx() }
+    val axisLockSlopPx = with(density) { 12.dp.toPx() }
+    val maxHorizontalDragPx = with(density) { 52.dp.toPx() }
+    val maxVerticalDragPx = with(density) { 32.dp.toPx() }
 
-    // Always-dark, headerless, full-screen 2D circular swipe surface:
-    // - Swipe left/right anywhere to cycle sounds circularly
+    val dragOffsetX = remember { Animatable(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
+
+    fun springBackOffsets() {
+        val snapSpec = spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        )
+        scope.launch { dragOffsetX.animateTo(0f, snapSpec) }
+        scope.launch { dragOffsetY.animateTo(0f, snapSpec) }
+    }
+
+    // Always-dark, headerless, full-screen 2D circular swipe surface with live drag tracking:
+    // - Swipe left/right anywhere to cycle sounds circularly (axis-locked with rubber-band follow)
     // - Swipe up/down anywhere to cycle sleep timer durations circularly
     Box(
         modifier = modifier
@@ -75,24 +103,57 @@ fun HushScreen(
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
             .testTag("hush_gesture_surface")
-            .pointerInput(swipeThresholdPx) {
+            .pointerInput(swipeThresholdPx, axisLockSlopPx) {
                 var totalX = 0f
                 var totalY = 0f
+                var lockedAxis = DragAxis.NONE
                 detectDragGestures(
                     onDragStart = {
                         totalX = 0f
                         totalY = 0f
+                        lockedAxis = DragAxis.NONE
                     },
                     onDragCancel = {
                         totalX = 0f
                         totalY = 0f
+                        lockedAxis = DragAxis.NONE
+                        springBackOffsets()
                     },
                     onDrag = { _, dragAmount ->
                         totalX += dragAmount.x
                         totalY += dragAmount.y
+                        if (lockedAxis == DragAxis.NONE && max(abs(totalX), abs(totalY)) >= axisLockSlopPx) {
+                            lockedAxis = if (abs(totalX) >= abs(totalY)) {
+                                DragAxis.HORIZONTAL
+                            } else {
+                                DragAxis.VERTICAL
+                            }
+                        }
+                        when (lockedAxis) {
+                            DragAxis.HORIZONTAL -> {
+                                val damped = maxHorizontalDragPx *
+                                    tanh((totalX / (maxHorizontalDragPx * 1.6f)).toDouble()).toFloat()
+                                scope.launch { dragOffsetX.snapTo(damped) }
+                            }
+                            DragAxis.VERTICAL -> {
+                                val damped = maxVerticalDragPx *
+                                    tanh((totalY / (maxVerticalDragPx * 1.6f)).toDouble()).toFloat()
+                                scope.launch { dragOffsetY.snapTo(damped) }
+                            }
+                            DragAxis.NONE -> Unit
+                        }
                     },
                     onDragEnd = {
-                        if (abs(totalX) >= abs(totalY)) {
+                        val effectiveAxis = if (lockedAxis != DragAxis.NONE) {
+                            lockedAxis
+                        } else if (abs(totalX) >= abs(totalY)) {
+                            DragAxis.HORIZONTAL
+                        } else {
+                            DragAxis.VERTICAL
+                        }
+
+                        var committed = false
+                        if (effectiveAxis == DragAxis.HORIZONTAL) {
                             val sounds = SoundType.entries
                             val count = sounds.size
                             val index = sounds.indexOf(currentSound)
@@ -102,6 +163,7 @@ fun HushScreen(
                                 else -> index
                             }
                             if (nextIndex != index) {
+                                committed = true
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentOnSelectSound(sounds[nextIndex])
                             }
@@ -115,12 +177,21 @@ fun HushScreen(
                                 else -> index
                             }
                             if (nextIndex != index) {
+                                committed = true
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentOnSelectTimer(timers[nextIndex])
                             }
                         }
+
+                        if (committed) {
+                            scope.launch { dragOffsetX.snapTo(0f) }
+                            scope.launch { dragOffsetY.snapTo(0f) }
+                        } else {
+                            springBackOffsets()
+                        }
                         totalX = 0f
                         totalY = 0f
+                        lockedAxis = DragAxis.NONE
                     },
                 )
             },
@@ -137,6 +208,9 @@ fun HushScreen(
             SoundCarousel(
                 selectedSound = uiState.selectedSound,
                 onSelectSound = onSelectSound,
+                modifier = Modifier.graphicsLayer {
+                    translationX = dragOffsetX.value
+                },
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -148,6 +222,9 @@ fun HushScreen(
                 isPlaying = uiState.isPlaying,
                 isFadingOut = uiState.isFadingOut,
                 onSelectTimer = onSelectTimer,
+                modifier = Modifier.graphicsLayer {
+                    translationY = dragOffsetY.value
+                },
             )
 
             Spacer(modifier = Modifier.height(28.dp))

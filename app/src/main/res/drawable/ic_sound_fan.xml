@@ -4,29 +4,38 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Fan: minimal 4-blade pinwheel + hub -->
+    <!-- Fan: minimal 4-blade pinwheel with clean center hub (unified 1.8dp stroke) -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,12 C12,8 14.5,4.5 17,5.5 C19,6.3 17.5,11 12,12 Z"
+        android:pathData="M12,9.9 C13.16,9.9 14.1,10.84 14.1,12 C14.1,13.16 13.16,14.1 12,14.1 C10.84,14.1 9.9,13.16 9.9,12 C9.9,10.84 10.84,9.9 12,9.9 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,9.9 C11.8,6.4 14.2,4.2 16.4,5.1 C18.3,5.9 17.4,9.7 13.8,10.9"
         android:strokeWidth="1.8"
         android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,12 C16,12 19.5,14.5 18.5,17 C17.7,19 13,17.5 12,12 Z"
+        android:pathData="M14.1,12 C17.6,11.8 19.8,14.2 18.9,16.4 C18.1,18.3 14.3,17.4 13.1,13.8"
         android:strokeWidth="1.8"
         android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,12 C12,16 9.5,19.5 7,18.5 C5,17.7 6.5,13 12,12 Z"
+        android:pathData="M12,14.1 C12.2,17.6 9.8,19.8 7.6,18.9 C5.7,18.1 6.6,14.3 10.2,13.1"
         android:strokeWidth="1.8"
         android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,12 C8,12 4.5,9.5 5.5,7 C6.3,5 11,6.5 12,12 Z"
+        android:pathData="M9.9,12 C6.4,12.2 4.2,9.8 5.1,7.6 C5.9,5.7 9.7,6.6 10.9,10.2"
         android:strokeWidth="1.8"
         android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>
