@@ -213,8 +213,13 @@ class SleepSoundSynthesizerTest {
         )
     }
 
+    /**
+     * Strict volume-normalization guardrail (see AGENTS.md §6 and SECURITY.md §4).
+     * Automatically gates EVERY sound in [SoundType.entries] — including future additions —
+     * so switching sounds never causes sudden loudness jumps or goes inaudible on small speakers.
+     */
     @Test
-    fun allEightSounds_areLeveledWithin3DbAWeightedAndAudibleAbove100Hz() {
+    fun everySound_isNormalizedToTargetLoudnessAndAudibleAbove100Hz() {
         val sampleRate = 44_100
         val warmupFrames = sampleRate / 2
         val measureFrames = sampleRate * 3 // ~3 seconds (3+ womb cardiac cycles)
@@ -262,16 +267,35 @@ class SleepSoundSynthesizerTest {
         }
         val spreadText = "%.1f".format(spreadDb)
 
+        val targetText = "%.1f ± %.1f dBA".format(TARGET_LOUDNESS_DBA, MAX_TARGET_DEVIATION_DB)
+        val maxSpreadText = "%.1f dB".format(MAX_CATALOG_SPREAD_DB)
+        val minHighPctText = "%.0f%%".format(MIN_ENERGY_RATIO_ABOVE_100HZ * 100.0)
+
+        loudnessBySound.forEach { (sound, db) ->
+            val deviation = abs(db - TARGET_LOUDNESS_DBA)
+            val dbText = "%.1f dBA".format(db)
+            assertTrue(
+                "Expected $sound within $targetText (got $dbText): $summary",
+                deviation <= MAX_TARGET_DEVIATION_DB,
+            )
+        }
         assertTrue(
-            "Expected all 8 sounds within 3.0 dB A-weighted spread (got $spreadText dB): $summary",
-            spreadDb <= 3.0,
+            "Expected all ${SoundType.entries.size} sounds within $maxSpreadText A-weighted spread (got $spreadText dB): $summary",
+            spreadDb <= MAX_CATALOG_SPREAD_DB,
         )
         highEnergyRatioBySound.forEach { (sound, ratio) ->
             assertTrue(
-                "Expected $sound to have >= 35% energy above 100 Hz for small speakers ($summary)",
-                ratio >= 0.35,
+                "Expected $sound to have >= $minHighPctText energy above 100 Hz for small speakers ($summary)",
+                ratio >= MIN_ENERGY_RATIO_ABOVE_100HZ,
             )
         }
+    }
+
+    companion object {
+        private const val TARGET_LOUDNESS_DBA = -29.1
+        private const val MAX_TARGET_DEVIATION_DB = 1.0
+        private const val MAX_CATALOG_SPREAD_DB = 1.5
+        private const val MIN_ENERGY_RATIO_ABOVE_100HZ = 0.35
     }
 
     /**
