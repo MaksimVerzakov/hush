@@ -84,3 +84,9 @@ export HUSH_KEY_PASSWORD=...
 - **Data Safety declaration**: No data collected, no data shared, no internet access.
 - **Foreground service declaration (`mediaPlayback`)**: Continuous local sleep-sound audio playback controlled by the user from the app and lock-screen media controls.
 - **Store listing copy**: Describe Hush simply as a free, offline ambient & sleep sound generator. **Make no medical or "proven to help babies sleep" claims.**
+
+## License
+
+Copyright © 2026 Maksim Verzakov.
+
+Hush is free software licensed under the [GNU General Public License v3.0](LICENSE). Derivatives must retain attribution and remain open source under GPLv3 (no closed-source/proprietary redistribution).
