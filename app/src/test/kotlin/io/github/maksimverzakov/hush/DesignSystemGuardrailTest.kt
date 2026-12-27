@@ -10,15 +10,6 @@ import io.github.maksimverzakov.hush.ui.theme.DarkPrimary
 import io.github.maksimverzakov.hush.ui.theme.DarkPrimaryContainer
 import io.github.maksimverzakov.hush.ui.theme.DarkSurfaceContainer
 import io.github.maksimverzakov.hush.ui.theme.DarkSurfaceContainerHigh
-import io.github.maksimverzakov.hush.ui.theme.LightBackground
-import io.github.maksimverzakov.hush.ui.theme.LightOnPrimary
-import io.github.maksimverzakov.hush.ui.theme.LightOnPrimaryContainer
-import io.github.maksimverzakov.hush.ui.theme.LightOnSurface
-import io.github.maksimverzakov.hush.ui.theme.LightOnSurfaceVariant
-import io.github.maksimverzakov.hush.ui.theme.LightPrimary
-import io.github.maksimverzakov.hush.ui.theme.LightPrimaryContainer
-import io.github.maksimverzakov.hush.ui.theme.LightSurfaceContainer
-import io.github.maksimverzakov.hush.ui.theme.LightSurfaceContainerHigh
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -28,7 +19,7 @@ import org.junit.Test
 
 /**
  * Enforces DESIGN.md rules:
- * 1. Dark and Light palette pairs meet WCAG AA contrast (>= 4.5:1).
+ * 1. Always-dark bedside palette pairs meet WCAG AA contrast (>= 4.5:1).
  * 2. Zero raw Color(0x...) or raw .sp literals outside ui/theme/.
  * 3. Every public reusable @Composable in ui/components/ is documented in DESIGN.md.
  */
@@ -44,9 +35,8 @@ class DesignSystemGuardrailTest {
     }
 
     @Test
-    fun darkAndLightPalettesMeetWcagAaContrast() {
+    fun darkPaletteMeetsWcagAaContrast() {
         val pairs = listOf(
-            // Dark bedside palette
             Triple("Dark onSurface on background", DarkBackground, DarkOnSurface),
             Triple("Dark onSurface on surfaceContainer", DarkSurfaceContainer, DarkOnSurface),
             Triple("Dark onSurface on surfaceContainerHigh", DarkSurfaceContainerHigh, DarkOnSurface),
@@ -55,15 +45,6 @@ class DesignSystemGuardrailTest {
             Triple("Dark onPrimary on primary", DarkPrimary, DarkOnPrimary),
             Triple("Dark onPrimaryContainer on primaryContainer", DarkPrimaryContainer, DarkOnPrimaryContainer),
             Triple("Dark primary on background", DarkBackground, DarkPrimary),
-            // Light optional palette
-            Triple("Light onSurface on background", LightBackground, LightOnSurface),
-            Triple("Light onSurface on surfaceContainer", LightSurfaceContainer, LightOnSurface),
-            Triple("Light onSurface on surfaceContainerHigh", LightSurfaceContainerHigh, LightOnSurface),
-            Triple("Light onSurfaceVariant on background", LightBackground, LightOnSurfaceVariant),
-            Triple("Light onSurfaceVariant on surfaceContainer", LightSurfaceContainer, LightOnSurfaceVariant),
-            Triple("Light onPrimary on primary", LightPrimary, LightOnPrimary),
-            Triple("Light onPrimaryContainer on primaryContainer", LightPrimaryContainer, LightOnPrimaryContainer),
-            Triple("Light primary on background", LightBackground, LightPrimary),
         )
 
         for ((label, bg, fg) in pairs) {
@@ -124,7 +105,6 @@ class DesignSystemGuardrailTest {
             .forEach { file ->
                 val text = file.readText()
                 publicComposableRegex.findAll(text).forEach { match ->
-                    // Skip private composables annotated with @Composable\nprivate fun
                     val start = match.range.first
                     val snippet = text.substring(start, (match.range.last + 1).coerceAtMost(text.length))
                     if (snippet.contains("private fun")) return@forEach

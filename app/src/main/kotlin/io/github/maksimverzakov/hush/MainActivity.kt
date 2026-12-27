@@ -11,14 +11,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.maksimverzakov.hush.ui.HushScreen
 import io.github.maksimverzakov.hush.ui.HushViewModel
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
-import io.github.maksimverzakov.hush.ui.theme.isDarkThemeActive
 
 class MainActivity : ComponentActivity() {
 
@@ -38,25 +36,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        enableEdgeToEdge()
+        val darkBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(
+            statusBarStyle = darkBarStyle,
+            navigationBarStyle = darkBarStyle,
+        )
+
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val useDarkTheme = isDarkThemeActive(uiState.themeMode)
 
-            DisposableEffect(useDarkTheme) {
-                val barStyle = if (useDarkTheme) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(
-                    statusBarStyle = barStyle,
-                    navigationBarStyle = barStyle,
-                )
-                onDispose {}
-            }
-
-            HushTheme(themeMode = uiState.themeMode) {
+            HushTheme {
                 HushScreen(
                     uiState = uiState,
                     onSelectSound = viewModel::selectSound,
@@ -65,7 +54,6 @@ class MainActivity : ComponentActivity() {
                         viewModel.togglePlayback()
                     },
                     onSelectTimer = viewModel::selectTimer,
-                    onCycleThemeMode = viewModel::cycleThemeMode,
                 )
             }
         }

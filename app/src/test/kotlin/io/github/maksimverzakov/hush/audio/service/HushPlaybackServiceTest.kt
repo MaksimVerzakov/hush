@@ -8,7 +8,6 @@ import android.media.AudioManager
 import android.os.Looper
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import io.github.maksimverzakov.hush.model.ThemeMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,23 +54,20 @@ class HushPlaybackServiceTest {
     }
 
     @Test
-    fun preferencesPersistSoundTimerRemainingAndThemeWithSafeDefaults() {
+    fun preferencesPersistSoundTimerAndRemainingWithSafeDefaults() {
         val prefs = HushPreferences(context)
         assertEquals(SoundType.WHITE_NOISE, prefs.loadSound())
         assertEquals(SleepTimerOption.ENDLESS, prefs.loadTimerOption())
         assertEquals(null, prefs.loadPausedRemainingMs())
-        assertEquals(ThemeMode.DARK, prefs.loadThemeMode())
 
         prefs.saveSound(SoundType.WOMB)
         prefs.saveTimerOption(SleepTimerOption.THIRTY_MINUTES)
         prefs.savePausedRemainingMs(1_719_000L)
-        prefs.saveThemeMode(ThemeMode.LIGHT)
 
         val reloaded = HushPreferences(context)
         assertEquals(SoundType.WOMB, reloaded.loadSound())
         assertEquals(SleepTimerOption.THIRTY_MINUTES, reloaded.loadTimerOption())
         assertEquals(1_719_000L, reloaded.loadPausedRemainingMs())
-        assertEquals(ThemeMode.LIGHT, reloaded.loadThemeMode())
     }
 
     @Test
@@ -202,7 +198,7 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Rain", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("Paused · Endless", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Paused · ∞", notification.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test

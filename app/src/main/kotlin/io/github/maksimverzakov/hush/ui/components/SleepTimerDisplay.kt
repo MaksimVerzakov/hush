@@ -12,8 +12,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -33,12 +36,12 @@ import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.ui.formatRemainingTime
 
 /**
- * Borderless, background-free sleep timer display paired directly beneath the active sound title
- * so the two lines read as a single calm sentence (e.g. "Brown noise / 30 minutes").
+ * Borderless, background-free sleep timer display paired directly beneath [SoundCarousel].
  *
- * When playback starts with a timed option, the same line becomes the live tabular countdown
- * (e.g. "29:59"). Swiping up/down anywhere on the screen or tapping this text changes duration
- * with a vertical slide transition.
+ * Uses unified digital duration labels (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`)
+ * that seamlessly begin ticking down (`29:59`) when playback starts. Shows ONLY the next
+ * circular option faded below — never above — so the sound title and its duration stay
+ * directly connected as one visual unit.
  */
 @Composable
 fun SleepTimerDisplay(
@@ -48,15 +51,17 @@ fun SleepTimerDisplay(
     onSelectTimer: (SleepTimerOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val options = SleepTimerOption.entries
+    val count = options.size
     val isCountingDown = isPlaying && selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null
-    val displayText = if (isPlaying && selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null) {
+    val activeText = if (isPlaying && selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null) {
         formatRemainingTime(remainingSeconds)
     } else {
         stringResource(selectedTimer.labelRes)
     }
-    val accessibilityLabel = stringResource(R.string.cd_sleep_timer, displayText)
+    val accessibilityLabel = stringResource(R.string.cd_sleep_timer, activeText)
 
-    val textColor by animateColorAsState(
+    val activeColor by animateColorAsState(
         targetValue = if (isCountingDown) {
             MaterialTheme.colorScheme.primary
         } else {
@@ -66,54 +71,75 @@ fun SleepTimerDisplay(
         label = "timerDisplayColor",
     )
 
-    val options = SleepTimerOption.entries
-    val interactionSource = remember { MutableInteractionSource() }
+    AnimatedContent(
+        targetState = selectedTimer,
+        transitionSpec = {
+            val delta = (targetState.ordinal - initialState.ordinal + count) % count
+            val upward = delta in 1..(count / 2)
+            val enter = slideInVertically(
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            ) { height -> if (upward) height / 2 else -height / 2 } + fadeIn(tween(200))
+            val exit = slideOutVertically(
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+            ) { height -> if (upward) -height / 2 else height / 2 } + fadeOut(tween(180))
+            (enter togetherWith exit).using(SizeTransform(clip = false))
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "sleepTimerSlide",
+    ) { timerOption ->
+        val index = options.indexOf(timerOption)
+        val nextOption = options[(index + 1) % count]
+        val currentText = if (isPlaying && timerOption != SleepTimerOption.ENDLESS && remainingSeconds != null) {
+            formatRemainingTime(remainingSeconds)
+        } else {
+            stringResource(timerOption.labelRes)
+        }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                contentDescription = accessibilityLabel
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    val nextIndex = (options.indexOf(selectedTimer) + 1) % options.size
-                    onSelectTimer(options[nextIndex])
-                },
-            )
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        AnimatedContent(
-            targetState = selectedTimer,
-            transitionSpec = {
-                val upward = targetState.ordinal > initialState.ordinal
-                val enter = slideInVertically(
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                ) { height -> if (upward) height else -height } + fadeIn(tween(200))
-                val exit = slideOutVertically(
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                ) { height -> if (upward) -height else height } + fadeOut(tween(180))
-                (enter togetherWith exit).using(SizeTransform(clip = false))
-            },
-            label = "sleepTimerSlide",
-        ) { timerOption ->
-            val text = if (isPlaying && timerOption != SleepTimerOption.ENDLESS && remainingSeconds != null) {
-                formatRemainingTime(remainingSeconds)
-            } else {
-                stringResource(timerOption.labelRes)
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Active duration or live ticking countdown
             Text(
-                text = text,
+                text = currentText,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFeatureSettings = "tnum",
                 ),
-                color = textColor,
+                color = activeColor,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = accessibilityLabel
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onSelectTimer(nextOption) },
+                    )
+                    .padding(vertical = 4.dp),
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // Next option preview below ONLY (smaller, faded, tappable)
+            Text(
+                text = stringResource(nextOption.labelRes),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .alpha(0.32f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onSelectTimer(nextOption) },
+                    )
+                    .padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }
     }

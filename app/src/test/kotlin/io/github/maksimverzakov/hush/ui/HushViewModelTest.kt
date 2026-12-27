@@ -4,7 +4,6 @@ import io.github.maksimverzakov.hush.audio.service.PlaybackController
 import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import io.github.maksimverzakov.hush.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +37,7 @@ class HushViewModelTest {
     }
 
     @Test
-    fun initialState_isDarkFirstPausedAndEndless() {
+    fun initialState_isPausedAndEndless() {
         val viewModel = HushViewModel(FakePlaybackController())
         val state = viewModel.uiState.value
 
@@ -46,7 +45,6 @@ class HushViewModelTest {
         assertFalse(state.isPlaying)
         assertEquals(SleepTimerOption.ENDLESS, state.selectedTimer)
         assertNull(state.remainingSeconds)
-        assertEquals(ThemeMode.DARK, state.themeMode)
     }
 
     @Test
@@ -104,25 +102,6 @@ class HushViewModelTest {
         viewModel.selectTimer(SleepTimerOption.ENDLESS)
         assertNull(viewModel.uiState.value.remainingSeconds)
         assertFalse(viewModel.uiState.value.isFadingOut)
-    }
-
-    @Test
-    fun cycleThemeMode_rotatesAndInvokesPersistenceCallback() {
-        val savedThemes = mutableListOf<ThemeMode>()
-        val viewModel = HushViewModel(
-            playbackController = FakePlaybackController(),
-            initialThemeMode = ThemeMode.DARK,
-            onThemeModeChanged = savedThemes::add,
-        )
-
-        viewModel.cycleThemeMode()
-        assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
-        viewModel.cycleThemeMode()
-        assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
-        viewModel.cycleThemeMode()
-        assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
-
-        assertEquals(listOf(ThemeMode.LIGHT, ThemeMode.SYSTEM, ThemeMode.DARK), savedThemes)
     }
 
     @Test
