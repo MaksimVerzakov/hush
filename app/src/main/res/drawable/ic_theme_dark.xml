@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimal crescent moon for Dark theme -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M20.35,15.35 C19.12,15.77 17.8,15.92 16.45,15.77 C12.42,15.31 9.19,12.08 8.73,8.05 C8.58,6.7 8.73,5.38 9.15,4.15 C5.78,5.19 3.5,8.42 3.81,12.19 C4.18,16.69 7.81,20.32 12.31,20.69 C16.08,21 19.31,18.72 20.35,15.35 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
