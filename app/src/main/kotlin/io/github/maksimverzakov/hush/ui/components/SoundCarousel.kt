@@ -46,7 +46,7 @@ import io.github.maksimverzakov.hush.model.SoundType
 
 /**
  * Circular sound picker centered on the screen:
- * - Stationary active sound icon (`32dp`) anchored cleanly on top with fluid in-place stroke morphing
+ * - Stationary active sound icon (`40dp`) anchored cleanly on top with fluid in-place stroke morphing
  * - Active sound title (`headlineMedium`) dead-center below the icon, flanked by smaller,
  *   faded previous/next sound names melting into horizontal edge vignettes.
  *
@@ -77,7 +77,7 @@ fun SoundCarousel(
             modifier = Modifier.testTag("sound_carousel_icon"),
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Horizontal circular title row: prev (faded) | active title | next (faded)
         Box(
@@ -119,11 +119,11 @@ fun SoundCarousel(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Previous sound peeking on the left (smaller, faded, >= 48dp accessible touch target)
+                    // Previous sound peeking on the left (smaller, faded, >= 56dp accessible touch target)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 56.dp)
                             .semantics {
                                 contentDescription = prevSoundDescription
                             }
@@ -136,7 +136,7 @@ fun SoundCarousel(
                                     onSelectSound(prevSound)
                                 },
                             )
-                            .padding(end = 20.dp),
+                            .padding(end = 24.dp),
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         Text(
@@ -162,11 +162,11 @@ fun SoundCarousel(
                         },
                     )
 
-                    // Next sound peeking on the right (smaller, faded, >= 48dp accessible touch target)
+                    // Next sound peeking on the right (smaller, faded, >= 56dp accessible touch target)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 56.dp)
                             .semantics {
                                 contentDescription = nextSoundDescription
                             }
@@ -179,7 +179,7 @@ fun SoundCarousel(
                                     onSelectSound(nextSound)
                                 },
                             )
-                            .padding(start = 20.dp),
+                            .padding(start = 24.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
@@ -200,7 +200,7 @@ fun SoundCarousel(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .width(44.dp)
-                    .height(48.dp)
+                    .height(56.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(bgColor, Color.Transparent),
@@ -211,7 +211,7 @@ fun SoundCarousel(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .width(44.dp)
-                    .height(48.dp)
+                    .height(56.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(Color.Transparent, bgColor),
