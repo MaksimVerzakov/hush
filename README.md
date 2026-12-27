@@ -12,7 +12,7 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
 - **Endless playback & sleep timer** — play endlessly or set a timer for `30 min`, `1 hour`, `2 hours`, `4 hours`, or `8 hours` with a smooth 1-minute fade-out.
 - **Lock screen & Bluetooth friendly**:
   - Keeps playing with the screen locked or the app closed via a `mediaPlayback` foreground service.
-  - Lock-screen media notification shows the active sound, Play/Pause control, and time left on the timer.
+  - Lock-screen media notification shows the active sound, selected timer preset, Previous/Play-Pause/Next controls, and a scrubbable progress bar for timed presets.
   - Immediately pauses and flushes audio if a Bluetooth speaker (e.g., JBL) disconnects so noise never jumps to the phone's built-in speaker.
 - **100% offline & free**:
   - Zero `INTERNET` or network permissions.
@@ -56,7 +56,7 @@ Requires JDK 17 and Android SDK (API 36).
 2. Connect your JBL (or other Bluetooth speaker) and start a sound in **Hush**.
 3. **Verification checks**:
    - Lock the screen and close the app from recents — playback continues seamlessly overnight.
-   - Verify the lock screen displays the sound name, Play/Pause control, and remaining timer (if set).
+   - Verify the lock screen displays the sound name, timer preset subtitle, Previous/Play-Pause/Next controls, and scrubbable timer progress bar (when timed).
    - Turn off or disconnect the Bluetooth speaker — playback pauses immediately without jumping to the phone speaker.
    - *(Tip for aggressive OEM battery managers such as Samsung/Xiaomi/OnePlus: set Hush's battery usage to **Unrestricted** in Android App Info if the OEM kills background services overnight.)*
 

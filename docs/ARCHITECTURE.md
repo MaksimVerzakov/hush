@@ -27,19 +27,23 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
 │   └── service/
 │       ├── HushPlaybackService.kt      # Foreground mediaPlayback Service + AudioTrack + WakeLock + MediaSession
 │       ├── PlaybackController.kt       # PlaybackSnapshot, PlaybackRepository StateFlow, PlaybackController boundary
-│       └── HushPreferences.kt          # Local SharedPreferences for last sound, timer preset & paused countdown
+│       └── HushPreferences.kt          # Local SharedPreferences for last sound, timer, paused countdown & visual toggle
 └── ui/
     ├── theme/
     │   ├── Color.kt                    # Always-dark bedside low-glare Material 3 palette
     │   ├── Type.kt                     # Material 3 typography scale
     │   └── Theme.kt                    # Always-dark HushTheme
     ├── components/
+    │   ├── AcousticTurbulenceBackground.kt # 18fps single-ink 1-bit Bayer turbulence background canvas
+    │   ├── AcousticTurbulenceField.kt  # Pure-Kotlin procedural turbulence fields for all 8 sounds
+    │   ├── MorphingSoundIcon.kt        # Stationary smart vector stroke-morphing sound icon
+    │   ├── SoundIconGeometry.kt        # Pure-Kotlin 4-stroke geometry, anti-twist matcher & accent trim
     │   ├── SoundCarousel.kt            # Circular centered sound picker (prev | icon + active | next)
     │   ├── SleepTimerDisplay.kt        # Borderless digital timer & live countdown + faded next below
     │   └── PlayPauseButton.kt          # Morphing M3 circle/squircle play button + dim breathing halo
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
-    └── HushScreen.kt                   # Stateless Compose screen + HushRoute + dark/light @Previews
+    └── HushScreen.kt                   # Stateless Compose screen + HushRoute + always-dark @Previews
 ```
 
 > **Testability Principle:** Everything in `audio/dsp/` and `audio/timer/` is pure Kotlin with zero Android dependencies and runs directly on the JVM (`./gradlew testDebugUnitTest`). `HushViewModel` depends only on the `PlaybackController` interface, so UI state and Compose screens are tested cleanly with fake controllers.
