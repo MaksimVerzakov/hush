@@ -38,10 +38,5 @@
     <string name="notification_sound_pink_noise">Pink noise</string>
     <string name="notification_sound_brown_noise">Brown noise</string>
     <string name="notification_channel_name">Sleep sound playback</string>
-    <string name="notification_channel_description">Controls playback and shows the active sleep timer on the lock screen</string>
-    <string name="notification_fading_out">Fading out · %1$s</string>
-    <string name="notification_paused_timer">Paused · %1$s</string>
-    <string name="notification_paused_endless">Paused · ∞</string>
-    <string name="notification_hours_minutes_left">%1$dh %2$dm left</string>
-    <string name="notification_minutes_left">%1$dm left</string>
+    <string name="notification_channel_description">Controls playback on the lock screen</string>
 </resources>

@@ -37,10 +37,8 @@ import io.github.maksimverzakov.hush.audio.dsp.SleepSoundSynthesizer
 import io.github.maksimverzakov.hush.audio.timer.SleepTimerEngine
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import io.github.maksimverzakov.hush.ui.formatRemainingTime
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
-import kotlin.math.ceil
 import kotlin.math.cos
 
 /**
@@ -56,8 +54,8 @@ import kotlin.math.cos
  * - Persists selected sound, timer choice, and paused remaining milliseconds via
  *   [HushPreferences] so resuming from the lock screen or a Bluetooth speaker button
  *   restores the exact session even after a long pause or process restart.
- * - Throttles lock-screen notification updates to once per minute while > 60s remain and
- *   switches to 1-second updates during the final 1-minute fade-out.
+ * - Publishes a minimal lock-screen media player (full sound name, Prev/Play-Pause/Next,
+ *   and a scrubbable wave progress bar for timed presets) without per-minute text chatter.
  */
 class HushPlaybackService : Service() {
 
@@ -69,7 +67,6 @@ class HushPlaybackService : Service() {
     private lateinit var notificationManager: NotificationManager
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var preferences: HushPreferences
-    private lateinit var artworkRenderer: NotificationArtworkRenderer
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -85,8 +82,6 @@ class HushPlaybackService : Service() {
 
     private var selectedSound: SoundType = SoundType.WHITE_NOISE
     private var isPlaying: Boolean = false
-    private var lastNotifiedMinuteBucket: Long = -1L
-    private var lastNotifiedInFadeWindow: Boolean = false
 
     @VisibleForTesting
     internal var lastPublishedMetadata: MediaMetadataCompat? = null
@@ -149,16 +144,6 @@ class HushPlaybackService : Service() {
             }
             if (timerEngine.option != SleepTimerOption.ENDLESS) {
                 publishStateOnly()
-                val remSec = timerEngine.currentRemainingSeconds()
-                if (remSec != null) {
-                    val inFadeWindow = remSec <= SleepTimerOption.FADE_OUT_DURATION_SECONDS
-                    val minuteBucket = ceil(remSec / 60.0).toLong()
-                    if (inFadeWindow || minuteBucket != lastNotifiedMinuteBucket || lastNotifiedInFadeWindow != inFadeWindow) {
-                        lastNotifiedMinuteBucket = minuteBucket
-                        lastNotifiedInFadeWindow = inFadeWindow
-                        updateMediaSessionAndNotification()
-                    }
-                }
                 mainHandler.postDelayed(this, TIMER_UI_TICK_MS)
             }
         }
@@ -169,7 +154,6 @@ class HushPlaybackService : Service() {
         audioManager = getSystemService(AudioManager::class.java)
         notificationManager = getSystemService(NotificationManager::class.java)
         preferences = HushPreferences(this)
-        artworkRenderer = NotificationArtworkRenderer(this)
 
         val powerManager = getSystemService(PowerManager::class.java)
         wakeLock = powerManager.newWakeLock(
@@ -267,7 +251,6 @@ class HushPlaybackService : Service() {
                         preferences.saveTimerOption(newTimer)
                         preferences.savePausedRemainingMs(if (isPlaying) null else timerEngine.currentRemainingMs())
                         synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
-                        resetNotificationThrottle()
                         rescheduleTimerTick()
                         publishStateAndNotification()
                     }
@@ -295,7 +278,6 @@ class HushPlaybackService : Service() {
         releaseWakeLock()
         mediaSession.isActive = false
         mediaSession.release()
-        artworkRenderer.clear()
         PlaybackRepository.isServiceActive = false
         PlaybackRepository.update { it.copy(isPlaying = false) }
         super.onDestroy()
@@ -372,7 +354,6 @@ class HushPlaybackService : Service() {
         mediaSession.isActive = true
 
         startAudioThread()
-        resetNotificationThrottle()
         rescheduleTimerTick()
         promoteToForeground()
         publishStateAndNotification()
@@ -594,11 +575,6 @@ class HushPlaybackService : Service() {
         }
     }
 
-    private fun resetNotificationThrottle() {
-        lastNotifiedMinuteBucket = -1L
-        lastNotifiedInFadeWindow = false
-    }
-
     private fun rescheduleTimerTick() {
         mainHandler.removeCallbacks(timerUiTickRunnable)
         if (isPlaying && timerEngine.option != SleepTimerOption.ENDLESS) {
@@ -654,24 +630,18 @@ class HushPlaybackService : Service() {
             if (isPlaying) null else timerEngine.currentRemainingMs(),
         )
         synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
-        resetNotificationThrottle()
         rescheduleTimerTick()
         publishStateAndNotification()
     }
 
     private fun updateMediaSessionState() {
         val soundTitle = getString(selectedSound.notificationLabelRes)
-        val statusSubtitle = buildTimerStatusText()
-        val artwork = artworkRenderer.getArtwork(selectedSound)
         val totalDurationMs = timerEngine.totalDurationMs()
         val elapsedMs = timerEngine.currentElapsedMs()
 
         val metadataBuilder = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundTitle)
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, statusSubtitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, soundTitle)
-            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, statusSubtitle)
-            .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artwork)
         if (totalDurationMs != null) {
             metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, totalDurationMs)
         }
@@ -704,8 +674,6 @@ class HushPlaybackService : Service() {
 
     private fun buildNotification(): Notification {
         val soundTitle = getString(selectedSound.notificationLabelRes)
-        val statusSubtitle = buildTimerStatusText()
-        val artwork = artworkRenderer.getArtwork(selectedSound)
 
         val previousAction = NotificationCompat.Action(
             R.drawable.ic_skip_previous,
@@ -733,9 +701,7 @@ class HushPlaybackService : Service() {
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_hush)
-            .setLargeIcon(artwork)
             .setContentTitle(soundTitle)
-            .setContentText(statusSubtitle)
             .setSubText(getString(R.string.app_name))
             .setContentIntent(createOpenAppPendingIntent())
             .setDeleteIntent(createServicePendingIntent(ACTION_STOP, REQUEST_CODE_STOP))
@@ -753,33 +719,6 @@ class HushPlaybackService : Service() {
                     .setShowActionsInCompactView(0, 1, 2),
             )
             .build()
-    }
-
-    private fun buildTimerStatusText(): String {
-        val option = timerEngine.option
-        val remSec = timerEngine.currentRemainingSeconds()
-        return when {
-            !isPlaying && option == SleepTimerOption.ENDLESS ->
-                getString(R.string.notification_paused_endless)
-            !isPlaying && remSec != null ->
-                getString(R.string.notification_paused_timer, formatRemainingTime(remSec))
-            option == SleepTimerOption.ENDLESS || remSec == null ->
-                getString(R.string.timer_endless)
-            remSec in 1L..SleepTimerOption.FADE_OUT_DURATION_SECONDS ->
-                getString(R.string.notification_fading_out, formatRemainingTime(remSec))
-            else -> formatNotificationMinutesLeft(remSec)
-        }
-    }
-
-    private fun formatNotificationMinutesLeft(remainingSeconds: Long): String {
-        val totalMinutes = ceil(remainingSeconds / 60.0).toLong().coerceAtLeast(1L)
-        val hours = totalMinutes / 60L
-        val minutes = totalMinutes % 60L
-        return if (hours > 0L) {
-            getString(R.string.notification_hours_minutes_left, hours, minutes)
-        } else {
-            getString(R.string.notification_minutes_left, minutes)
-        }
     }
 
     private fun createNotificationChannel() {
