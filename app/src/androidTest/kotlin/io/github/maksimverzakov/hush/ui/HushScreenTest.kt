@@ -2,6 +2,8 @@ package io.github.maksimverzakov.hush.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -53,8 +55,8 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Rain").performClick()
-        composeRule.onNodeWithText("Rain").assertIsSelected()
+        composeRule.onNode(hasText("Rain") and isSelectable()).performClick()
+        composeRule.onNode(hasText("Rain") and isSelectable()).assertIsSelected()
         composeRule.onNodeWithContentDescription("Play Rain").performClick()
         composeRule.onNodeWithContentDescription("Pause Rain").assertIsDisplayed()
     }
