@@ -26,7 +26,20 @@
   - A Conventional Commit PR title (`feat: ...`, `fix: ...`, `chore: ...`, `docs: ...`)
   - A concise summary, verification commands run, and Before/After screenshots for UI changes
 - **Merge only when every check on the latest commit is green.** Stacked PRs (a PR based on another PR's branch) should be merged from the bottom up.
-- **UI PRs should include Before/After screenshots:** Whenever a PR changes Android UI (`app/src/main/kotlin/io/github/maksimverzakov/hush/ui/**` or `app/src/main/res/**`), verify the dark-first and light Compose previews (`HushScreen.kt`) or capture device screenshots (`adb exec-out screencap -p`) and attach them to the PR description.
+- **UI PRs require Before/After screenshots (enforced by CI in `.github/workflows/pr-rules.yml`):** Whenever a PR changes Android UI (`app/src/main/kotlin/io/github/maksimverzakov/hush/ui/**`, `app/src/main/res/drawable/**`, or `app/src/main/res/mipmap-anydpi-v26/**`):
+  1. Capture **Before (`main`)** and **After (branch)** phone-viewport PNGs via `adb exec-out screencap -p > /tmp/before.png` (or Compose preview rendering).
+  2. Upload them to the dedicated orphan `pr-assets` branch so `main` stays free of binary PR assets:
+     ```bash
+     node scripts/upload-pr-screenshots.mjs <pr-number> \
+       before-main.png=/tmp/before.png \
+       after-main.png=/tmp/after.png
+     ```
+  3. Embed a **Before / After** comparison table in the PR body using GitHub's `?raw=true` blob URLs:
+     ```markdown
+     | Screen | Before (`main`) | After (PR) |
+     | --- | :---: | :---: |
+     | Main | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/before-main.png?raw=true" width="260" /> | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/after-main.png?raw=true" width="260" /> |
+     ```
 
 ---
 
