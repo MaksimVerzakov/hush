@@ -111,6 +111,20 @@ class PixelSceneTest {
     }
 
     @Test
+    fun sprite_fallsApartCellByCell() {
+        val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
+        val time = PixelArt.duration("8:00:00")
+        val lit = listOf(1f, 0.6f, 0.2f, 0f).map { density ->
+            val scene = PixelScene(grid)
+            scene.drawCentered(time, grid.timer, INK, density = density)
+            scene.argb.count { it == INK }
+        }
+        assertEquals(time.size, lit.first())
+        assertEquals(0, lit.last())
+        assertEquals(lit.sortedDescending().distinct(), lit)
+    }
+
+    @Test
     fun drag_commitsOnDistanceOrFlick_butNotWhenPulledBack() {
         assertEquals(1, commitSteps(60f, 0f, 52f))
         assertEquals(-1, commitSteps(-60f, 0f, 52f))

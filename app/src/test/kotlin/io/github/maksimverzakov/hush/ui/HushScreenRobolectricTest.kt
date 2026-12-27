@@ -99,6 +99,10 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Pause Pink").assertIsDisplayed()
         controller.emitRemaining(1_799L)
         composeRule.onNodeWithText("29:59").assertIsDisplayed()
+        // The next option is hidden while playing, and swiping still changes the timer
+        composeRule.onNodeWithText("1:00:00").assertDoesNotExist()
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
     }
 
     @Test

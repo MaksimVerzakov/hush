@@ -71,7 +71,7 @@ fun HushScreen(
     val density = LocalDensity.current
     val commitDistancePx = with(density) { 52.dp.toPx() }
     val axisLockSlopPx = with(density) { 12.dp.toPx() }
-    val travelPerTimerPx = with(density) { 160.dp.toPx() }
+    val travelPerTimerPx = with(density) { 84.dp.toPx() }
 
     // One continuous position drives the icon, name and background. Whole numbers are sounds, so a
     // swipe that is let go, caught again or reversed always carries on from where it is.

@@ -50,24 +50,29 @@ class PixelScene(val grid: PixelGrid) {
         else -> null
     }
 
-    /** Draws a sprite with its top-left corner at ([left], [top]) and keeps the background off its edges. */
-    fun drawSprite(sprite: Sprite, left: Int, top: Int, color: Int, scale: Int = 1) {
+    /**
+     * Draws a sprite with its top-left corner at ([left], [top]) and keeps the background off its edges.
+     * A [density] below 1 leaves cells out, so the sprite falls apart instead of fading.
+     */
+    fun drawSprite(sprite: Sprite, left: Int, top: Int, color: Int, scale: Int = 1, density: Float = 1f) {
         for (i in 0 until sprite.size) {
             clearAround(left + sprite.xs[i] * scale, top + sprite.ys[i] * scale)
         }
         for (i in 0 until sprite.size) {
+            if (density < 1f && PixelField.hash(sprite.xs[i], sprite.ys[i], 13) >= density) continue
             for (j in 0 until scale) for (k in 0 until scale) {
                 plot(left + sprite.xs[i] * scale + k, top + sprite.ys[i] * scale + j, color)
             }
         }
     }
 
-    fun drawCentered(sprite: Sprite, area: CellRect, color: Int, scale: Int = 1) = drawSprite(
+    fun drawCentered(sprite: Sprite, area: CellRect, color: Int, scale: Int = 1, density: Float = 1f) = drawSprite(
         sprite = sprite,
         left = area.centerX - sprite.width * scale / 2,
         top = area.centerY - sprite.height * scale / 2,
         color = color,
         scale = scale,
+        density = density,
     )
 
     fun drawMorph(
@@ -76,13 +81,10 @@ class PixelScene(val grid: PixelGrid) {
         left: Int,
         top: Int,
         color: Int,
-        scale: Int = 1,
         clearEdges: Boolean = true,
     ) {
-        if (clearEdges) morph.forEachCell(progress) { x, y -> clearAround(left + x * scale, top + y * scale) }
-        morph.forEachCell(progress) { x, y ->
-            for (j in 0 until scale) for (k in 0 until scale) plot(left + x * scale + k, top + y * scale + j, color)
-        }
+        if (clearEdges) morph.forEachCell(progress) { x, y -> clearAround(left + x, top + y) }
+        morph.forEachCell(progress) { x, y -> plot(left + x, top + y, color) }
     }
 
     fun drawDisc(area: CellRect, radius: Int, color: Int) {
