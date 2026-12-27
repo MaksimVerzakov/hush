@@ -1,0 +1,77 @@
+# Hush — Architecture
+
+## 1. Overview
+
+Hush (`io.github.maksimverzakov.hush`) is a single-module native Android app built with Kotlin, Jetpack Compose (Material 3), and a pure-Kotlin procedural DSP synthesis engine. It targets `minSdk 26` (Android 8.0+) and `compileSdk`/`targetSdk 36`.
+
+The codebase enforces a strict separation between **pure-JVM testable core logic** (DSP synthesis, monotonic sleep timer, ViewModel state) and **Android framework adapters** (`AudioTrack`, `MediaSessionCompat`, foreground `Service`, `SharedPreferences`).
+
+---
+
+## 2. Package Layout
+
+```text
+app/src/main/kotlin/io/github/maksimverzakov/hush/
+├── MainActivity.kt                     # Edge-to-edge host, theme bar styling, optional Android 13+ notification prompt
+├── model/
+│   ├── SoundType.kt                    # 6 v1 sounds (White noise, Brown noise, Fan, Aircraft cabin, Rain, Womb)
+│   ├── SleepTimerOption.kt             # Endless, 30m, 1h, 2h, 4h, 8h + 60s fade-out constant
+│   └── ThemeMode.kt                    # DARK (default), LIGHT, SYSTEM
+├── audio/
+│   ├── dsp/                            # Pure Kotlin, zero Android imports, zero hot-path allocations
+│   │   ├── FastRandom.kt               # Allocation-free xorshift64* PRNG (2^64 - 1 period)
+│   │   ├── DspFilters.kt               # OnePoleLowPass, OnePoleHighPass, BiquadFilter, PinkNoiseFilter, softClip
+│   │   ├── SoundGenerators.kt          # Procedural NoiseGenerator implementations for all 6 sounds
+│   │   └── SleepSoundSynthesizer.kt    # Stereo coordinator: start/stop ramps, 150ms crossfade, fade-out & ducking
+│   ├── timer/
+│   │   └── SleepTimerEngine.kt         # Monotonic-clock countdown + 1-minute cosine fade-out state machine
+│   └── service/
+│       ├── HushPlaybackService.kt      # Foreground mediaPlayback Service + AudioTrack + WakeLock + MediaSession
+│       ├── PlaybackController.kt       # PlaybackSnapshot, PlaybackRepository StateFlow, PlaybackController boundary
+│       └── HushPreferences.kt          # Local SharedPreferences for last selected sound & theme mode
+└── ui/
+    ├── theme/
+    │   ├── Color.kt                    # Bedside low-glare dark palette + optional warm alabaster light palette
+    │   ├── Type.kt                     # Material 3 typography scale
+    │   └── Theme.kt                    # HushTheme (defaults to ThemeMode.DARK)
+    ├── components/
+    │   ├── PlayPauseButton.kt          # Morphing M3 circle/squircle play button + dim breathing halo
+    │   ├── SoundGrid.kt                # 2x3 single-select tonal sound grid
+    │   └── SleepTimerSheet.kt          # Material 3 ModalBottomSheet timer picker
+    ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
+    ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
+    └── HushScreen.kt                   # Stateless Compose screen + HushRoute + dark/light @Previews
+```
+
+> **Testability Principle:** Everything in `audio/dsp/` and `audio/timer/` is pure Kotlin with zero Android dependencies and runs directly on the JVM (`./gradlew testDebugUnitTest`). `HushViewModel` depends only on the `PlaybackController` interface, so UI state and Compose screens are tested cleanly with fake controllers.
+
+---
+
+## 3. Core Audio & Playback Pipelines
+
+### A. Procedural Stereo DSP Engine (`audio/dsp/`)
+- **44.1 kHz Stereo PCM16** (`44,100` Hz for universal Bluetooth A2DP compatibility without resampling artifacts).
+- Each active sound instantiates two independent `NoiseGenerator` instances (left and right channels with distinct PRNG seeds) for wide, natural stereo decorrelation that still sums cleanly to mono.
+- **6 Sound Recipes (v1):**
+  - **White noise:** flat random spectrum with gentle 10 kHz low-pass + 40 Hz DC block.
+  - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + 28 Hz DC block + 1.1 kHz warm roll-off.
+  - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
+  - **Aircraft cabin:** deep 230 Hz low-pass turbine bed + 105 Hz fuselage resonance + subtle 1.55 kHz overhead vent sheen + 0.085 Hz drift.
+  - **Rain:** filtered pink rain sheet + 220 Hz distant wash + fixed 8-voice allocation-free stochastic droplet resonators.
+  - **Womb:** 2-stage low-pass muffled fluid whoosh (~210 Hz) + 0.24 Hz rhythmic swell *(no heartbeat in v1)*.
+- **Click-Free Transitions:**
+  - Start/pause: ~120 ms linear play envelope ramp.
+  - Sound switching: ~150 ms equal-power sine/cosine crossfade between outgoing and incoming generators.
+  - Sleep timer fade-out & audio-focus ducking: per-sample one-pole gain smoothing (~20 ms) preventing zipper noise.
+  - Output limiting: `tanh` soft-clipping guarantees strict `[-1f, 1f]` bounds.
+
+### B. Overnight Foreground Playback Service (`HushPlaybackService`)
+1. **Audio Thread & Buffer:** Dedicated `HushAudioThread` at `Process.THREAD_PRIORITY_AUDIO` writes `1,024`-frame stereo chunks into a ~250 ms `AudioTrack` (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`, `MODE_STREAM`) to survive overnight CPU frequency scaling and Bluetooth A2DP jitter without underruns.
+2. **Doze & Screen-Off Reliability:** Runs as an Android 14+ `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` foreground service and acquires a non-reference-counted `PARTIAL_WAKE_LOCK` strictly while actively playing.
+3. **Bluetooth Disconnect Protection:** Registers `AudioManager.ACTION_AUDIO_BECOMING_NOISY` while playing. On speaker disconnect, immediately pauses and flushes `AudioTrack` (skipping the 120 ms fade tail) so audio never leaps onto the phone's built-in speaker.
+4. **Lock Screen Controls:** Publishes active sound name, Play/Pause actions, and live remaining timer text through `MediaSessionCompat` and a `NotificationCompat.MediaStyle` public lock-screen notification. Hardware Play/Pause buttons on Bluetooth speakers route through `MediaSessionCompat.Callback`.
+
+### C. Monotonic Sleep Timer (`SleepTimerEngine`)
+- Driven by `SystemClock.elapsedRealtime()` (monotonic uptime clock) rather than wall-clock time so overnight countdowns are immune to NTP or timezone shifts.
+- During the final 60 seconds, `SleepSoundSynthesizer.computeFadeOutGain()` computes a smooth half-cosine S-curve (`1.0 → 0.0`) evaluated on every audio chunk (~23 ms).
+- UI/notification tick updates run once per second **only when a timer is active**; when set to `Endless`, no per-second timer wakeup runs.
