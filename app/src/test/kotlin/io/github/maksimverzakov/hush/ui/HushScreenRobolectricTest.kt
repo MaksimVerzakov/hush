@@ -56,10 +56,10 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithText("Keep volume low near a baby").assertDoesNotExist()
         composeRule.onNodeWithText("Ready to play").assertDoesNotExist()
 
-        // Active sound (White) flanked circularly by Womb (prev) and Brown (next)
+        // Active sound (White) flanked circularly by Plane (prev) and Pink (next)
         composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithText("Womb").assertIsDisplayed()
-        composeRule.onNodeWithText("Brown").assertIsDisplayed()
+        composeRule.onNodeWithText("Plane").assertIsDisplayed()
+        composeRule.onNodeWithText("Pink").assertIsDisplayed()
 
         // Active timer (∞) with ONLY next option (30:00) below
         composeRule.onNodeWithText("∞").assertIsDisplayed()
@@ -78,15 +78,15 @@ class HushScreenRobolectricTest {
             }
         }
 
-        // Swipe right from first sound (White) wraps circularly to last sound (Womb)
+        // Swipe right from first sound (White) wraps circularly to last sound (Plane)
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeRight() }
-        composeRule.onNodeWithText("Womb").assertIsSelected()
+        composeRule.onNodeWithText("Plane").assertIsSelected()
 
-        // Swipe left from Womb wraps back to White, then Brown
+        // Swipe left from Plane wraps back to White, then Pink
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
         composeRule.onNodeWithText("White").assertIsSelected()
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
-        composeRule.onNodeWithText("Brown").assertIsSelected()
+        composeRule.onNodeWithText("Pink").assertIsSelected()
 
         // Swipe down from ∞ wraps circularly to 8:00:00 (with ∞ peeking below)
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeDown() }
@@ -100,8 +100,8 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
 
         // Hit Play -> 30:00 seamlessly ticks down in place (e.g. 29:59)
-        composeRule.onNodeWithContentDescription("Play Brown").performClick()
-        composeRule.onNodeWithContentDescription("Pause Brown").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Play Pink").performClick()
+        composeRule.onNodeWithContentDescription("Pause Pink").assertIsDisplayed()
         controller.emitRemaining(1_799L)
         composeRule.onNodeWithText("29:59").assertIsDisplayed()
     }
@@ -118,8 +118,8 @@ class HushScreenRobolectricTest {
         }
 
         // Verify accessible sound and timer labels
-        composeRule.onNodeWithContentDescription("Previous sound: Womb").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Next sound: Brown").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Set sleep timer to 30:00").performClick()
 
         // Start playback and advance partway through 30:00 countdown

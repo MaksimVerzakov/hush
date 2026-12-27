@@ -22,7 +22,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### Physical Device & Overnight QA Checklist
 Before moving to Google Play, verify on a real Android phone + JBL (or other Bluetooth) speaker:
-1. **All 5 sounds:** Play White noise, Brown noise, Fan, Rain, and Womb. Confirm each sound is smooth, pleasant, and starts/stops/switches cleanly with zero clicks or loop gaps.
+1. **All 8 sounds:** Play White, Pink, Brown, Womb, Rain, Fan, Car, and Plane. Confirm each sound is smooth, pleasant, and starts/stops/switches cleanly with zero clicks or loop gaps.
 2. **Bluetooth speaker disconnect:** While playing through the JBL, power off or disconnect the speaker. Confirm playback pauses **immediately** and never jumps to the phone's built-in speaker.
 3. **Lock screen controls & timer:** Set a sleep timer (e.g., `30 min`), start playback, and lock the screen. Confirm the lock screen shows the active sound name, Play/Pause button, and live remaining timer, and that Play/Pause works from the lock screen and from the JBL's hardware button.
 4. **1-minute fade-out:** Confirm playback fades gently over the last 60 seconds and stops cleanly at `00:00`.
@@ -98,7 +98,7 @@ Google Play requires a public HTTPS URL for [`docs/PRIVACY_POLICY.md`](./PRIVACY
   > **Hush** plays steady, gapless ambient and sleep sounds for as long as you want — through your phone or a Bluetooth speaker — completely offline and free.
   >
   > **Features**
-  > • **5 generated sounds:** White noise, Brown noise, Fan, Rain, and Womb. Every sound is generated live on your device with no recordings and no loop gaps.
+  > • **8 generated sounds:** White, Pink, Brown, Womb, Rain, Fan, Car, and Plane. Every sound is generated live on your device with no recordings and no loop gaps.
   > • **Endless playback or sleep timer:** Play continuously until you stop, or set a timer for 30 minutes, 1, 2, 4, or 8 hours with a gentle 1-minute fade-out.
   > • **Lock screen & Bluetooth friendly:** Keeps playing with the screen locked or the app closed, shows the active sound and remaining timer on your lock screen, and pauses automatically if your Bluetooth speaker disconnects so noise doesn't jump to your phone.
   > • **Minimal dark-first design:** Calm, low-glare Material 3 interface built for bedside use.

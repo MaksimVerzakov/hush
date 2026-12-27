@@ -5,7 +5,8 @@ import androidx.annotation.StringRes
 import io.github.maksimverzakov.hush.R
 
 /**
- * The five procedurally generated sleep sounds supported in version 1.
+ * The eight procedurally generated sleep sounds supported in Hush, ordered logically by type:
+ * colored noise (White, Pink, Brown), organic/nature (Womb, Rain), and mechanical (Fan, Car, Plane).
  * Only one sound plays at a time (no mixing).
  */
 enum class SoundType(
@@ -16,20 +17,32 @@ enum class SoundType(
         labelRes = R.string.sound_white_noise,
         iconRes = R.drawable.ic_sound_white_noise,
     ),
+    PINK_NOISE(
+        labelRes = R.string.sound_pink_noise,
+        iconRes = R.drawable.ic_sound_pink_noise,
+    ),
     BROWN_NOISE(
         labelRes = R.string.sound_brown_noise,
         iconRes = R.drawable.ic_sound_brown_noise,
     ),
-    FAN(
-        labelRes = R.string.sound_fan,
-        iconRes = R.drawable.ic_sound_fan,
+    WOMB(
+        labelRes = R.string.sound_womb,
+        iconRes = R.drawable.ic_sound_womb,
     ),
     RAIN(
         labelRes = R.string.sound_rain,
         iconRes = R.drawable.ic_sound_rain,
     ),
-    WOMB(
-        labelRes = R.string.sound_womb,
-        iconRes = R.drawable.ic_sound_womb,
+    FAN(
+        labelRes = R.string.sound_fan,
+        iconRes = R.drawable.ic_sound_fan,
+    ),
+    CAR(
+        labelRes = R.string.sound_car,
+        iconRes = R.drawable.ic_sound_car,
+    ),
+    PLANE(
+        labelRes = R.string.sound_plane,
+        iconRes = R.drawable.ic_sound_plane,
     ),
 }

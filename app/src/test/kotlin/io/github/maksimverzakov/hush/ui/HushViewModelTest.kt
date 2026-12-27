@@ -48,14 +48,17 @@ class HushViewModelTest {
     }
 
     @Test
-    fun soundCatalogAndTimerOptions_matchV1Spec() {
+    fun soundCatalogAndTimerOptions_matchLogicalOrderingSpec() {
         assertEquals(
             listOf(
                 SoundType.WHITE_NOISE,
+                SoundType.PINK_NOISE,
                 SoundType.BROWN_NOISE,
-                SoundType.FAN,
-                SoundType.RAIN,
                 SoundType.WOMB,
+                SoundType.RAIN,
+                SoundType.FAN,
+                SoundType.CAR,
+                SoundType.PLANE,
             ),
             SoundType.entries,
         )

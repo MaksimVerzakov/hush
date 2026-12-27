@@ -51,7 +51,7 @@ import io.github.maksimverzakov.hush.model.SoundType
  * - Active sound title (`headlineMedium`) dead-center below the icon, flanked by smaller,
  *   faded previous/next sound names melting into horizontal edge vignettes.
  *
- * Wraps circularly (`Womb ↔ White noise`) with smooth directional slide transitions.
+ * Wraps circularly (`Plane ↔ White`) with smooth directional slide transitions.
  */
 @Composable
 fun SoundCarousel(
