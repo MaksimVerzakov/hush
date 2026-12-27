@@ -146,6 +146,12 @@ class HushScreenRobolectricTest {
         controller.emitRemaining(45L)
         composeRule.onNodeWithText("00:45").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Sleep timer: 00:45").assertIsDisplayed()
+
+        // Sub-threshold horizontal drag springs back without switching sound
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput {
+            swipeLeft(startX = centerX, endX = centerX - 24f)
+        }
+        composeRule.onNodeWithText("White").assertIsSelected()
     }
 
     private class FakeController : PlaybackController {

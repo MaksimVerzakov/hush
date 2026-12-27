@@ -68,13 +68,21 @@ fun SoundCarousel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Active sound icon stacked on top
+        // Active sound icon stacked on top, gently sliding in sync with carousel direction
         AnimatedContent(
             targetState = selectedSound,
             transitionSpec = {
-                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                val delta = (targetState.ordinal - initialState.ordinal + count) % count
+                val forward = delta in 1..(count / 2)
+                val enter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                ) { width -> if (forward) width / 2 else -width / 2 } + fadeIn(tween(220))
+                val exit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                ) { width -> if (forward) -width / 2 else width / 2 } + fadeOut(tween(180))
+                (enter togetherWith exit).using(SizeTransform(clip = false))
             },
-            label = "soundIconFade",
+            label = "soundIconSlide",
         ) { sound ->
             Icon(
                 painter = painterResource(sound.iconRes),
