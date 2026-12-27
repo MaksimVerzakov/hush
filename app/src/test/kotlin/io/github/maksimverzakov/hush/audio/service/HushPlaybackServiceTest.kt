@@ -118,7 +118,7 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Brown noise", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertNull("Minutes-left subtitle should be omitted", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("2 hours", notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
         assertNull("Background artwork should be omitted", notification.getLargeIcon())
         assertEquals("Expected Prev, Play/Pause, Next notification actions", 3, notification.actions?.size)
@@ -126,10 +126,7 @@ class HushPlaybackServiceTest {
         val metadata = service.lastPublishedMetadata
         assertNotNull("Expected MediaMetadata on session", metadata)
         assertEquals("Brown noise", metadata!!.getString(MediaMetadataCompat.METADATA_KEY_TITLE))
-        assertNull(
-            "Minutes-left artist subtitle should be omitted",
-            metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST),
-        )
+        assertEquals("2 hours", metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST))
         assertNull(
             "Background album art should be omitted",
             metadata.getBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART),
@@ -255,7 +252,7 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Rain", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertNull(notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("Endless", notification.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
@@ -292,7 +289,7 @@ class HushPlaybackServiceTest {
 
         val notification = latestPostedNotification()
         assertEquals("Womb", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertNull(notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("30 min", notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(
             SleepTimerOption.THIRTY_MINUTES.durationSeconds!! * 1_000L,
             service.lastPublishedMetadata!!.getLong(MediaMetadataCompat.METADATA_KEY_DURATION),
@@ -386,7 +383,7 @@ class HushPlaybackServiceTest {
         assertTrue("Expected ~600s remaining after seek, got $remaining", remaining in 598L..600L)
         val position = service.lastPublishedPlaybackState!!.position
         assertTrue("Expected ~1,200,000ms playback position, got $position", position in 1_199_000L..1_201_000L)
-        assertNull(latestPostedNotification().extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("30 min", latestPostedNotification().extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test

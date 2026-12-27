@@ -54,8 +54,9 @@ import kotlin.math.cos
  * - Persists selected sound, timer choice, and paused remaining milliseconds via
  *   [HushPreferences] so resuming from the lock screen or a Bluetooth speaker button
  *   restores the exact session even after a long pause or process restart.
- * - Publishes a minimal lock-screen media player (full sound name, Prev/Play-Pause/Next,
- *   and a scrubbable wave progress bar for timed presets) without per-minute text chatter.
+ * - Publishes a minimal lock-screen media player (full sound name, selected timer preset
+ *   subtitle, Prev/Play-Pause/Next, and a scrubbable wave progress bar for timed presets)
+ *   without per-minute countdown text chatter.
  */
 class HushPlaybackService : Service() {
 
@@ -636,12 +637,15 @@ class HushPlaybackService : Service() {
 
     private fun updateMediaSessionState() {
         val soundTitle = getString(selectedSound.notificationLabelRes)
+        val timerSubtitle = getString(timerEngine.option.notificationLabelRes)
         val totalDurationMs = timerEngine.totalDurationMs()
         val elapsedMs = timerEngine.currentElapsedMs()
 
         val metadataBuilder = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, soundTitle)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, timerSubtitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, soundTitle)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, timerSubtitle)
         if (totalDurationMs != null) {
             metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, totalDurationMs)
         }
@@ -674,6 +678,7 @@ class HushPlaybackService : Service() {
 
     private fun buildNotification(): Notification {
         val soundTitle = getString(selectedSound.notificationLabelRes)
+        val timerSubtitle = getString(timerEngine.option.notificationLabelRes)
 
         val previousAction = NotificationCompat.Action(
             R.drawable.ic_skip_previous,
@@ -702,6 +707,7 @@ class HushPlaybackService : Service() {
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_hush)
             .setContentTitle(soundTitle)
+            .setContentText(timerSubtitle)
             .setSubText(getString(R.string.app_name))
             .setContentIntent(createOpenAppPendingIntent())
             .setDeleteIntent(createServicePendingIntent(ACTION_STOP, REQUEST_CODE_STOP))

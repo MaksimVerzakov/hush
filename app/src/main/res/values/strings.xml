@@ -37,6 +37,12 @@
     <string name="notification_sound_white_noise">White noise</string>
     <string name="notification_sound_pink_noise">Pink noise</string>
     <string name="notification_sound_brown_noise">Brown noise</string>
+    <string name="notification_timer_endless">Endless</string>
+    <string name="notification_timer_30m">30 min</string>
+    <string name="notification_timer_1h">1 hour</string>
+    <string name="notification_timer_2h">2 hours</string>
+    <string name="notification_timer_4h">4 hours</string>
+    <string name="notification_timer_8h">8 hours</string>
     <string name="notification_channel_name">Sleep sound playback</string>
     <string name="notification_channel_description">Controls playback on the lock screen</string>
 </resources>
