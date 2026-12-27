@@ -57,8 +57,8 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
   - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + 28 Hz DC block + 1.1 kHz warm roll-off.
   - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
   - **Aircraft cabin:** deep 230 Hz low-pass turbine bed + 105 Hz fuselage resonance + subtle 1.55 kHz overhead vent sheen + 0.085 Hz drift.
-  - **Rain:** filtered pink rain sheet + 220 Hz distant wash + fixed 8-voice allocation-free stochastic droplet resonators.
-  - **Womb:** 2-stage low-pass muffled fluid whoosh (~210 Hz) + 0.24 Hz rhythmic swell *(no heartbeat in v1)*.
+  - **Rain:** distant warm rain wash + gust-modulated pink rain curtain + stochastic filtered-noise micro-bursts for organic raindrop patter (zero tonal sine pings).
+  - **Womb:** 2-stage low-pass muffled fluid cocoon + gentle ~66 BPM lub-dub muffled thump and arterial blood-flow swoosh.
 - **Click-Free Transitions:**
   - Start/pause: ~120 ms linear play envelope ramp.
   - Sound switching: ~150 ms equal-power sine/cosine crossfade between outgoing and incoming generators.

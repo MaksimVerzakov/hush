@@ -158,6 +158,43 @@ class SleepSoundSynthesizerTest {
         assertTrue("PCM16 peak should not hard-clip", peak <= Short.MAX_VALUE)
     }
 
+    @Test
+    fun wombGenerator_hasDistinctLubDubRhythmOverQuietRestPhase() {
+        val sampleRate = 44_100
+        val generator = WombGenerator(sampleRate = sampleRate, seed = 42L)
+        val cycleSamples = (sampleRate * (60.0 / 66.0)).toInt()
+
+        // Warm up one full cardiac cycle so filters settle
+        repeat(cycleSamples) { generator.nextSample() }
+
+        var beatEnergy = 0.0
+        var beatCount = 0
+        var restEnergy = 0.0
+        var restCount = 0
+
+        // Measure across 4 cycles: lub-dub window (0.00..0.38s) vs calm rest window (0.50..0.88s)
+        repeat(4) {
+            for (i in 0 until cycleSamples) {
+                val sample = generator.nextSample().toDouble()
+                val tSec = i.toDouble() / sampleRate.toDouble()
+                if (tSec in 0.0..0.38) {
+                    beatEnergy += sample * sample
+                    beatCount++
+                } else if (tSec in 0.50..0.88) {
+                    restEnergy += sample * sample
+                    restCount++
+                }
+            }
+        }
+
+        val beatRms = sqrt(beatEnergy / beatCount)
+        val restRms = sqrt(restEnergy / restCount)
+        assertTrue(
+            "Expected Womb lub-dub window RMS ($beatRms) to clearly exceed rest phase RMS ($restRms)",
+            beatRms > restRms * 1.35,
+        )
+    }
+
     private fun measureZeroCrossingRate(sound: SoundType): Double {
         val sampleRate = 44_100
         val frames = 16_384

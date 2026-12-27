@@ -10,7 +10,7 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
   - Fan
   - Aircraft cabin
   - Rain
-  - Womb *(fluid whoosh only; no heartbeat in v1)*
+  - Womb
 - **Single-sound playback** — calm, distraction-free dark-first Material 3 bedside UI (with optional light & system themes).
 - **Endless playback & sleep timer** — play endlessly or set a timer for `30 min`, `1 hour`, `2 hours`, `4 hours`, or `8 hours` with a smooth 1-minute fade-out.
 - **Lock screen & Bluetooth friendly**:
