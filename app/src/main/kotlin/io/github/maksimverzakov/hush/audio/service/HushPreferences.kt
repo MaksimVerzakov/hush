@@ -47,10 +47,18 @@ class HushPreferences(context: Context) {
         }
     }
 
+    fun loadVisualBackgroundEnabled(): Boolean =
+        prefs.getBoolean(KEY_VISUAL_BACKGROUND_ENABLED, true)
+
+    fun saveVisualBackgroundEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_VISUAL_BACKGROUND_ENABLED, enabled) }
+    }
+
     companion object {
         private const val PREFS_NAME = "hush_prefs"
         private const val KEY_SOUND = "selected_sound"
         private const val KEY_TIMER_OPTION = "selected_timer_option"
         private const val KEY_PAUSED_REMAINING_MS = "paused_remaining_ms"
+        private const val KEY_VISUAL_BACKGROUND_ENABLED = "visual_background_enabled"
     }
 }

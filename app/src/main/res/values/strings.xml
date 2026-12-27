@@ -19,6 +19,8 @@
     <string name="cd_pause_sound">Pause %1$s</string>
     <string name="cd_previous_sound">Previous sound: %1$s</string>
     <string name="cd_next_sound">Next sound: %1$s</string>
+    <string name="cd_ambient_visual_hide">Hide background animation</string>
+    <string name="cd_ambient_visual_show">Show background animation</string>
 
     <!-- Sleep timer (unified digital duration format + infinity symbol) -->
     <string name="timer_endless">∞</string>

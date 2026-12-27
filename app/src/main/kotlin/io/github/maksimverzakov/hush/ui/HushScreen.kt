@@ -1,8 +1,14 @@
 package io.github.maksimverzakov.hush.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,12 +38,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.maksimverzakov.hush.R
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
+import io.github.maksimverzakov.hush.ui.components.AcousticTurbulenceBackground
 import io.github.maksimverzakov.hush.ui.components.PlayPauseButton
 import io.github.maksimverzakov.hush.ui.components.SleepTimerDisplay
 import io.github.maksimverzakov.hush.ui.components.SoundCarousel
@@ -57,6 +76,7 @@ fun HushRoute(
         onSelectSound = viewModel::selectSound,
         onTogglePlayback = viewModel::togglePlayback,
         onSelectTimer = viewModel::selectTimer,
+        onToggleVisualBackground = viewModel::toggleVisualBackground,
         modifier = modifier,
     )
 }
@@ -68,6 +88,7 @@ fun HushScreen(
     onTogglePlayback: () -> Unit,
     onSelectTimer: (SleepTimerOption) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleVisualBackground: () -> Unit = {},
 ) {
     val selectedSoundLabel = stringResource(uiState.selectedSound.labelRes)
     val currentSound by rememberUpdatedState(uiState.selectedSound)
@@ -94,15 +115,27 @@ fun HushScreen(
         scope.launch { dragOffsetY.animateTo(0f, snapSpec) }
     }
 
-    // Always-dark, headerless, full-screen 2D circular swipe surface with live drag tracking:
+    // Always-dark, headerless, full-screen 2D circular swipe surface with optional 1-bit turbulence:
+    // - Full-bleed edge-to-edge 1-bit Bayer turbulence background behind the gesture surface
     // - Swipe left/right anywhere to cycle sounds circularly (axis-locked with rubber-band follow)
     // - Swipe up/down anywhere to cycle sleep timer durations circularly
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .testTag("hush_gesture_surface")
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        AcousticTurbulenceBackground(
+            selectedSound = uiState.selectedSound,
+            isPlaying = uiState.isPlaying,
+            isEnabled = uiState.isVisualBackgroundEnabled,
+            isFadingOut = uiState.isFadingOut,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .testTag("hush_gesture_surface")
             .pointerInput(swipeThresholdPx, axisLockSlopPx) {
                 var totalX = 0f
                 var totalY = 0f
@@ -233,6 +266,69 @@ fun HushScreen(
                 soundLabel = selectedSoundLabel,
                 isFadingOut = uiState.isFadingOut,
                 onClick = onTogglePlayback,
+            )
+        }
+
+        // Whisper-quiet top-right icon to toggle the 1-bit acoustic turbulence background
+        AmbientVisualToggleButton(
+            isEnabled = uiState.isVisualBackgroundEnabled,
+            onToggle = onToggleVisualBackground,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 8.dp),
+        )
+        }
+    }
+}
+
+@Composable
+private fun AmbientVisualToggleButton(
+    isEnabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val description = stringResource(
+        if (isEnabled) R.string.cd_ambient_visual_hide else R.string.cd_ambient_visual_show,
+    )
+    val tint by animateColorAsState(
+        targetValue = if (isEnabled) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "ambientVisualToggleTint",
+    )
+
+    IconButton(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onToggle()
+        },
+        modifier = modifier
+            .size(48.dp)
+            .testTag("ambient_visual_toggle")
+            .semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(isEnabled)
+                contentDescription = description
+            },
+    ) {
+        AnimatedContent(
+            targetState = isEnabled,
+            transitionSpec = {
+                fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+            },
+            label = "ambientVisualToggleIcon",
+        ) { enabled ->
+            Icon(
+                painter = painterResource(
+                    if (enabled) R.drawable.ic_ambient_visual_on else R.drawable.ic_ambient_visual_off,
+                ),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
             )
         }
     }

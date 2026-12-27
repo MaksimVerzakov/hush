@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Ambient 1-bit visual field ON: calm 4-point generative sparkle + dither dots (1.8dp stroke) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,4.6 C12.5,9.1 14.9,11.5 19.4,12 C14.9,12.5 12.5,14.9 12,19.4 C11.5,14.9 9.1,12.5 4.6,12 C9.1,11.5 11.5,9.1 12,4.6 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M18.2,5.8 L18.2,5.9 M5.8,18.2 L5.8,18.3"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

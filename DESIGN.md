@@ -79,7 +79,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
   - `SoundCarousel`: stationary centered icon with a calm `200ms` in-place crossfade; `260ms` `FastOutSlowInEasing` full-width horizontal slide on the title row respecting circular wrap-around direction (`Plane → White` slides forward cleanly). All 8 custom sound icons share a uniform `1.8dp` rounded stroke weight.
   - `SleepTimerDisplay`: `240ms` `FastOutSlowInEasing` vertical slide respecting circular wrap-around direction (`8:00:00 → ∞` slides upward cleanly); softly dims countdown ink during the final 60s fade-out.
   - `PlayPauseButton`: `320ms` circle (`48dp` radius) ↔ squircle (`28dp` radius) morph + crossfaded/scaled Play↔Pause glyph + feathered `4.2s` radial moonlight glow (`0.08`–`0.24` alpha while playing, softened during the final 60s fade-out).
-- **Touch Targets:** `PlayPauseButton` is `96dp`; adjacent sound/timer previews have `>= 48dp` accessible touch targets in addition to full-screen 2D swipe gestures.
+  - `AcousticTurbulenceBackground`: full-bleed single-ink (`primary`) 1-bit Bayer-dithered turbulence field running at `18 fps` while visible, softly attenuated behind the centered controls and dimmed during pause/fade-out; toggled via a whisper-quiet `48dp` icon button in the top-right corner (`ic_ambient_visual_on` / `ic_ambient_visual_off`).
+- **Touch Targets:** `PlayPauseButton` is `96dp`; the top-right ambient visual toggle and adjacent sound/timer previews have `>= 48dp` accessible touch targets in addition to full-screen 2D swipe gestures.
 
 ---
 
@@ -92,6 +93,7 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 | `SoundCarousel` | Circular sound picker centered on screen: active `32dp` icon stacked on top, active sound title (`headlineMedium`) dead-center below it, flanked by smaller faded previous/next sound labels melting into horizontal edge vignettes |
 | `SleepTimerDisplay` | Borderless digital timer directly below `SoundCarousel` (`∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00`) that seamlessly becomes the live tabular countdown (`29:59`) on Play, with ONLY the next circular option faded below |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, low-glare `primaryContainer` + subtle `primary` hairline border) with a crossfaded Play/Pause glyph and feathered radial breathing glow while playing |
+| `AcousticTurbulenceBackground` | Full-bleed single-ink (`primary`) ordered 1-bit Bayer-dithered procedural turbulence background tailored to each of the 8 sounds, smoothly morphing on sound changes, softening when paused or fading out, and respecting a center quiet mask for text legibility |
 
 ---
 

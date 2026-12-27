@@ -8,6 +8,7 @@ data class HushUiState(
     val isPlaying: Boolean = false,
     val selectedTimer: SleepTimerOption = SleepTimerOption.ENDLESS,
     val remainingSeconds: Long? = null,
+    val isVisualBackgroundEnabled: Boolean = true,
 ) {
     val hasActiveTimer: Boolean
         get() = selectedTimer != SleepTimerOption.ENDLESS && remainingSeconds != null
