@@ -58,6 +58,7 @@ fun SoundCarousel(
     onSelectSound: (SoundType) -> Unit,
     modifier: Modifier = Modifier,
     titleDragOffsetPx: () -> Float = { 0f },
+    titleDragFraction: () -> Float = { 0f },
 ) {
     val sounds = SoundType.entries
     val count = sounds.size
@@ -68,10 +69,11 @@ fun SoundCarousel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Stationary active sound icon anchored in place with fluid vector stroke morphing
+        // Stationary active sound icon anchored in place with live-scrubbed vector stroke morphing
         MorphingSoundIcon(
             soundType = selectedSound,
             tint = MaterialTheme.colorScheme.primary,
+            dragFraction = titleDragFraction,
             modifier = Modifier.testTag("sound_carousel_icon"),
         )
 

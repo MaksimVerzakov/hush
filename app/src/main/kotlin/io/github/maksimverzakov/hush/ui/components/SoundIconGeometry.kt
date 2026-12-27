@@ -7,68 +7,190 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Pure-Kotlin vector stroke representation & arc-length resampling engine for Hush's 8 sound icons.
+ * Pure-Kotlin vector stroke representation, optimal anti-twist stroke matcher, and trim-path
+ * engine for Hush's 8 sound icons.
  *
- * Every [SoundType] is represented in a canonical 24×24 viewport as exactly [STROKE_SLOTS] (6)
- * non-degenerate stroke curves, each uniformly resampled by arc-length to [POINTS_PER_STROKE] (32)
- * points. Slots are ordered spatially (left → center → right) so every adjacent transition in the
- * circular carousel morphs fluidly in place with minimal stroke crossover.
+ * Architecture:
+ * - Every [SoundType] separates its geometry into:
+ *   1. **Primary silhouette** ([PRIMARY_SLOTS] = 4 balanced strokes, ~8–15dp each, resampled to
+ *      [POINTS_PER_STROKE] = 32 uniform arc-length points in the 24×24 viewport).
+ *   2. **Accent details** (short structural strokes such as raindrops, headlights, tires,
+ *      flanking equalizer bars, fan hub, or inner womb cocoon) that draw cleanly in/out via
+ *      directional path-trim instead of stretching wildly into large silhouettes.
+ * - For any pair `(from, to)`, [computeOptimalPlan] evaluates all `4! = 24` slot assignments and
+ *   both forward/reversed curve orientations per slot to find the mathematically minimum-energy,
+ *   zero-twist morph mapping.
  */
 internal object SoundIconGeometry {
 
     const val VIEWPORT_SIZE = 24f
     const val STROKE_WIDTH_VP = 1.8f
-    const val STROKE_SLOTS = 6
+    const val PRIMARY_SLOTS = 4
     const val POINTS_PER_STROKE = 32
     private const val FLOATS_PER_STROKE = POINTS_PER_STROKE * 2
-    private const val MAX_STAGGER = 0.14f
+    private const val MAX_STAGGER = 0.12f
 
-    /** Immutable canonical icon shape: [STROKE_SLOTS] strokes × ([POINTS_PER_STROKE] * 2) floats. */
-    class IconShape(val strokes: Array<FloatArray>) {
+    /** Immutable canonical icon shape: 4 primary silhouette strokes + 0..N accent detail strokes. */
+    class IconShape(
+        val primary: Array<FloatArray>,
+        val accents: List<FloatArray>,
+    ) {
         init {
-            require(strokes.size == STROKE_SLOTS) { "Expected $STROKE_SLOTS strokes, got ${strokes.size}" }
-            strokes.forEach { stroke ->
+            require(primary.size == PRIMARY_SLOTS) {
+                "Expected $PRIMARY_SLOTS primary strokes, got ${primary.size}"
+            }
+            primary.forEach { stroke ->
                 require(stroke.size == FLOATS_PER_STROKE) {
-                    "Expected $FLOATS_PER_STROKE floats per stroke, got ${stroke.size}"
+                    "Expected $FLOATS_PER_STROKE floats per primary stroke, got ${stroke.size}"
+                }
+            }
+            accents.forEach { accent ->
+                require(accent.size == FLOATS_PER_STROKE) {
+                    "Expected $FLOATS_PER_STROKE floats per accent stroke, got ${accent.size}"
                 }
             }
         }
 
-        fun deepCopy(): IconShape = IconShape(Array(STROKE_SLOTS) { i -> strokes[i].copyOf() })
+        fun copyPrimary(): Array<FloatArray> = Array(PRIMARY_SLOTS) { i -> primary[i].copyOf() }
     }
+
+    /**
+     * Precomputed zero-twist mapping from a source 4-stroke primary silhouette to a target
+     * [SoundType]'s primary silhouette: `targetForSlot[slot]` is already reordered and
+     * forward/reverse oriented for minimum transport energy.
+     */
+    class MorphPlan(
+        val fromPrimary: Array<FloatArray>,
+        val toPrimaryAligned: Array<FloatArray>,
+    )
 
     private val shapesBySound: Map<SoundType, IconShape> by lazy {
         SoundType.entries.associateWith(::buildShape)
     }
 
+    private val cachedPairPlans: Map<Pair<SoundType, SoundType>, MorphPlan> by lazy {
+        buildMap {
+            for (a in SoundType.entries) {
+                for (b in SoundType.entries) {
+                    put(a to b, computeOptimalPlan(shapeFor(a).primary, shapeFor(b).primary))
+                }
+            }
+        }
+    }
+
+    private val allPermutations: List<IntArray> = listOf(
+        intArrayOf(0, 1, 2, 3), intArrayOf(0, 1, 3, 2), intArrayOf(0, 2, 1, 3), intArrayOf(0, 2, 3, 1),
+        intArrayOf(0, 3, 1, 2), intArrayOf(0, 3, 2, 1), intArrayOf(1, 0, 2, 3), intArrayOf(1, 0, 3, 2),
+        intArrayOf(1, 2, 0, 3), intArrayOf(1, 2, 3, 0), intArrayOf(1, 3, 0, 2), intArrayOf(1, 3, 2, 0),
+        intArrayOf(2, 0, 1, 3), intArrayOf(2, 0, 3, 1), intArrayOf(2, 1, 0, 3), intArrayOf(2, 1, 3, 0),
+        intArrayOf(2, 3, 0, 1), intArrayOf(2, 3, 1, 0), intArrayOf(3, 0, 1, 2), intArrayOf(3, 0, 2, 1),
+        intArrayOf(3, 1, 0, 2), intArrayOf(3, 1, 2, 0), intArrayOf(3, 2, 0, 1), intArrayOf(3, 2, 1, 0),
+    )
+
     fun shapeFor(soundType: SoundType): IconShape = shapesBySound.getValue(soundType)
 
+    fun planFor(from: SoundType, to: SoundType): MorphPlan = cachedPairPlans.getValue(from to to)
+
     /**
-     * Interpolates [from] into [to] at normalized [progress] in `[0f, 1f]`, writing into [out]
-     * without allocating. Applies a subtle per-slot stagger ripple so strokes flow organically
-     * like a handcrafted vector morph while reaching exact endpoints at `0f` and `1f`.
+     * Computes the exact minimum-energy 1-to-1 stroke assignment & anti-twist orientation
+     * between arbitrary [fromPrimary] strokes (including mid-flight snapshots) and [toPrimary].
      */
-    fun interpolateInto(from: IconShape, to: IconShape, progress: Float, out: IconShape) {
-        val t = progress.coerceIn(0f, 1f)
-        for (slot in 0 until STROKE_SLOTS) {
-            val localT = when {
-                t <= 0f -> 0f
-                t >= 1f -> 1f
+    fun computeOptimalPlan(
+        fromPrimary: Array<FloatArray>,
+        toPrimary: Array<FloatArray>,
+    ): MorphPlan {
+        val cost = Array(PRIMARY_SLOTS) { DoubleArray(PRIMARY_SLOTS) }
+        val reverse = Array(PRIMARY_SLOTS) { BooleanArray(PRIMARY_SLOTS) }
+
+        for (i in 0 until PRIMARY_SLOTS) {
+            for (j in 0 until PRIMARY_SLOTS) {
+                val fwd = squaredDistance(fromPrimary[i], toPrimary[j], reversed = false)
+                val rev = squaredDistance(fromPrimary[i], toPrimary[j], reversed = true)
+                if (rev < fwd) {
+                    cost[i][j] = rev
+                    reverse[i][j] = true
+                } else {
+                    cost[i][j] = fwd
+                    reverse[i][j] = false
+                }
+            }
+        }
+
+        var bestPerm = allPermutations[0]
+        var bestCost = Double.POSITIVE_INFINITY
+        for (perm in allPermutations) {
+            var total = 0.0
+            for (i in 0 until PRIMARY_SLOTS) {
+                total += cost[i][perm[i]]
+            }
+            if (total < bestCost) {
+                bestCost = total
+                bestPerm = perm
+            }
+        }
+
+        val alignedTo = Array(PRIMARY_SLOTS) { i ->
+            val targetIdx = bestPerm[i]
+            val src = toPrimary[targetIdx]
+            if (reverse[i][targetIdx]) reverseStroke(src) else src.copyOf()
+        }
+        return MorphPlan(
+            fromPrimary = Array(PRIMARY_SLOTS) { i -> fromPrimary[i].copyOf() },
+            toPrimaryAligned = alignedTo,
+        )
+    }
+
+    /**
+     * Interpolates primary strokes along [plan] at [progress] (which may slightly overshoot `1f`
+     * under spring physics) into [outPrimary] with zero allocations.
+     */
+    fun interpolatePrimaryInto(
+        plan: MorphPlan,
+        progress: Float,
+        outPrimary: Array<FloatArray>,
+    ) {
+        val clamped = progress.coerceIn(0f, 1f)
+        val overshoot = progress - clamped
+        for (slot in 0 until PRIMARY_SLOTS) {
+            val baseT = when {
+                clamped <= 0f -> 0f
+                clamped >= 1f -> 1f
                 else -> {
-                    val delay = (slot.toFloat() / (STROKE_SLOTS - 1).toFloat()) * MAX_STAGGER
-                    val u = ((t - delay) / (1f - MAX_STAGGER)).coerceIn(0f, 1f)
-                    // Smoothstep S-curve per slot for silky ease-in/out endpoints
+                    val delay = (slot.toFloat() / (PRIMARY_SLOTS - 1).toFloat()) * MAX_STAGGER
+                    val u = ((clamped - delay) / (1f - MAX_STAGGER)).coerceIn(0f, 1f)
                     u * u * (3f - 2f * u)
                 }
             }
-            val a = from.strokes[slot]
-            val b = to.strokes[slot]
-            val dst = out.strokes[slot]
+            // Allow gentle spring settle overshoot (attenuated for poise)
+            val localT = (baseT + overshoot * 0.45f).coerceIn(-0.08f, 1.08f)
             val invT = 1f - localT
+            val a = plan.fromPrimary[slot]
+            val b = plan.toPrimaryAligned[slot]
+            val dst = outPrimary[slot]
             for (i in 0 until FLOATS_PER_STROKE) {
                 dst[i] = a[i] * invT + b[i] * localT
             }
         }
+    }
+
+    /**
+     * Computes accent trim fraction `[0f, 1f]` for outgoing accents (retracting cleanly during
+     * the first 45% of a transition) and incoming accents (drawing cleanly on during 45%..100%).
+     */
+    fun outgoingAccentTrim(progress: Float): Float {
+        val t = progress.coerceIn(0f, 1f)
+        if (t <= 0f) return 1f
+        if (t >= 0.45f) return 0f
+        val u = 1f - (t / 0.45f)
+        return u * u * (3f - 2f * u)
+    }
+
+    fun incomingAccentTrim(progress: Float): Float {
+        val t = progress.coerceIn(0f, 1f)
+        if (t <= 0.45f) return 0f
+        if (t >= 1f) return 1f
+        val u = (t - 0.45f) / 0.55f
+        return u * u * (3f - 2f * u)
     }
 
     private fun buildShape(sound: SoundType): IconShape = when (sound) {
@@ -82,102 +204,81 @@ internal object SoundIconGeometry {
         SoundType.PLANE -> buildPlane()
     }
 
-    // 1. White: 5 balanced vertical bars (center bar split cleanly into top & bottom halves = 6 slots)
+    // 1. White: 3 tall central bars (center split into top & bottom = 4 primary) + 2 flanking end bars (accents)
     private fun buildWhiteNoise(): IconShape = IconShape(
-        arrayOf(
-            sampleSegment(line(4f, 10f, 4f, 14f)),
+        primary = arrayOf(
             sampleSegment(line(8f, 6.5f, 8f, 17.5f)),
             sampleSegment(line(12f, 4.5f, 12f, 12f)),
             sampleSegment(line(12f, 12f, 12f, 19.5f)),
             sampleSegment(line(16f, 7f, 16f, 17f)),
+        ),
+        accents = listOf(
+            sampleSegment(line(4f, 10f, 4f, 14f)),
             sampleSegment(line(20f, 10f, 20f, 14f)),
         ),
     )
 
-    // 2. Pink: 1 smooth continuous 2-cycle wave sliced seamlessly into 6 contiguous left→right segments
-    private fun buildPinkNoise(): IconShape {
-        val wave = polyCurve(
-            cubic(3.5f, 12f, 4.9f, 7.2f, 6.4f, 7.2f, 7.75f, 12f),
-            cubic(7.75f, 12f, 9.1f, 16.8f, 10.65f, 16.8f, 12f, 12f),
-            cubic(12f, 12f, 13.35f, 7.2f, 14.9f, 7.2f, 16.25f, 12f),
-            cubic(16.25f, 12f, 17.6f, 16.8f, 19.1f, 16.8f, 20.5f, 12f),
-        )
-        return IconShape(splitCurveInto(wave, STROKE_SLOTS))
-    }
+    // 2. Pink: 4 natural half-cycles of the smooth 2-cycle wave (every join lands on y = 12)
+    private fun buildPinkNoise(): IconShape = IconShape(
+        primary = arrayOf(
+            sampleSegment(cubic(3.5f, 12f, 4.9f, 7.2f, 6.4f, 7.2f, 7.75f, 12f)),
+            sampleSegment(cubic(7.75f, 12f, 9.1f, 16.8f, 10.65f, 16.8f, 12f, 12f)),
+            sampleSegment(cubic(12f, 12f, 13.35f, 7.2f, 14.9f, 7.2f, 16.25f, 12f)),
+            sampleSegment(cubic(16.25f, 12f, 17.6f, 16.8f, 19.1f, 16.8f, 20.5f, 12f)),
+        ),
+        accents = emptyList(),
+    )
 
-    // 3. Brown: 2 slow deep rolling waves (interleaved left/mid/right so Pink splits cleanly vertically)
-    private fun buildBrownNoise(): IconShape {
-        val topWave = polyCurve(
-            cubic(3.5f, 9.2f, 6.3f, 5.8f, 9.2f, 5.8f, 12f, 9.2f),
-            cubic(12f, 9.2f, 14.8f, 12.6f, 17.7f, 12.6f, 20.5f, 9.2f),
-        )
-        val bottomWave = polyCurve(
-            cubic(3.5f, 15.2f, 6.3f, 11.8f, 9.2f, 11.8f, 12f, 15.2f),
-            cubic(12f, 15.2f, 14.8f, 18.6f, 17.7f, 18.6f, 20.5f, 15.2f),
-        )
-        val topParts = splitCurveInto(topWave, 3)
-        val botParts = splitCurveInto(bottomWave, 3)
-        return IconShape(
-            arrayOf(
-                topParts[0],
-                botParts[0],
-                topParts[1],
-                botParts[1],
-                topParts[2],
-                botParts[2],
-            ),
-        )
-    }
+    // 3. Brown: 2 slow deep rolling waves split cleanly at center (x = 12) into 4 balanced curves
+    private fun buildBrownNoise(): IconShape = IconShape(
+        primary = arrayOf(
+            sampleSegment(cubic(3.5f, 9.2f, 6.3f, 5.8f, 9.2f, 5.8f, 12f, 9.2f)),
+            sampleSegment(cubic(12f, 9.2f, 14.8f, 12.6f, 17.7f, 12.6f, 20.5f, 9.2f)),
+            sampleSegment(cubic(3.5f, 15.2f, 6.3f, 11.8f, 9.2f, 11.8f, 12f, 15.2f)),
+            sampleSegment(cubic(12f, 15.2f, 14.8f, 18.6f, 17.7f, 18.6f, 20.5f, 15.2f)),
+        ),
+        accents = emptyList(),
+    )
 
-    // 4. Womb: nested eccentric cocoon circles (outer 4 arcs + inner 2 arcs, spatially aligned)
+    // 4. Womb: outer cocoon circle (4 consistent clockwise quadrants) + inner nested cocoon (accent)
     private fun buildWomb(): IconShape = IconShape(
-        arrayOf(
+        primary = arrayOf(
             sampleArc(cx = 12f, cy = 12f, r = 7.5f, startDeg = 180f, endDeg = 270f),
-            sampleArc(cx = 12f, cy = 12f, r = 7.5f, startDeg = 180f, endDeg = 90f),
-            sampleArc(cx = 12f, cy = 13.5f, r = 3.5f, startDeg = 180f, endDeg = 360f),
-            sampleArc(cx = 12f, cy = 13.5f, r = 3.5f, startDeg = 180f, endDeg = 0f),
             sampleArc(cx = 12f, cy = 12f, r = 7.5f, startDeg = 270f, endDeg = 360f),
             sampleArc(cx = 12f, cy = 12f, r = 7.5f, startDeg = 0f, endDeg = 90f),
+            sampleArc(cx = 12f, cy = 12f, r = 7.5f, startDeg = 90f, endDeg = 180f),
+        ),
+        accents = listOf(
+            sampleArc(cx = 12f, cy = 13.5f, r = 3.5f, startDeg = -90f, endDeg = 270f),
         ),
     )
 
-    // 5. Rain: soft cloud (3 contiguous arcs) + 3 slanted raindrops
+    // 5. Rain: soft cloud silhouette (4 balanced clockwise arcs) + 3 falling raindrops (accents)
     private fun buildRain(): IconShape {
-        val cloudLeft = polyCurve(
-            line(12f, 14f, 6.8f, 14f),
-            cubic(6.8f, 14f, 5.53f, 14f, 4.5f, 13.15f, 4.5f, 12.1f),
+        val cloudPerimeter = polyCurve(
             cubic(4.5f, 12.1f, 4.5f, 10.42f, 5.78f, 9.02f, 7.42f, 8.79f),
-        )
-        val cloudTop = polyCurve(
             cubic(7.42f, 8.79f, 7.62f, 6.05f, 9.91f, 3.9f, 12.7f, 3.9f),
             cubic(12.7f, 3.9f, 15.08f, 3.9f, 17.07f, 5.48f, 17.72f, 7.61f),
-        )
-        val cloudRight = polyCurve(
             cubic(17.72f, 7.61f, 19.34f, 7.77f, 20.6f, 9.14f, 20.6f, 10.8f),
             cubic(20.6f, 10.8f, 20.6f, 12.57f, 19.17f, 14f, 17.4f, 14f),
-            line(17.4f, 14f, 12f, 14f),
+            line(17.4f, 14f, 6.8f, 14f),
+            cubic(6.8f, 14f, 5.53f, 14f, 4.5f, 13.15f, 4.5f, 12.1f),
         )
         return IconShape(
-            arrayOf(
-                sampleSegment(cloudLeft),
+            primary = splitCurveInto(cloudPerimeter, PRIMARY_SLOTS),
+            accents = listOf(
                 sampleSegment(line(8.2f, 17.2f, 7.3f, 20f)),
-                sampleSegment(cloudTop),
                 sampleSegment(line(12.5f, 17.2f, 11.6f, 20f)),
-                sampleSegment(cloudRight),
                 sampleSegment(line(16.8f, 17.2f, 15.9f, 20f)),
             ),
         )
     }
 
-    // 6. Fan: 4 pinwheel blades + center hub split into top & bottom halves
+    // 6. Fan: 4 clockwise pinwheel blades (primary) + small center hub circle (accent)
     private fun buildFan(): IconShape {
         val topLeftBlade = polyCurve(
             cubic(9.9f, 12f, 6.4f, 12.2f, 4.2f, 9.8f, 5.1f, 7.6f),
             cubic(5.1f, 7.6f, 5.9f, 5.7f, 9.7f, 6.6f, 10.9f, 10.2f),
-        )
-        val botLeftBlade = polyCurve(
-            cubic(12f, 14.1f, 12.2f, 17.6f, 9.8f, 19.8f, 7.6f, 18.9f),
-            cubic(7.6f, 18.9f, 5.7f, 18.1f, 6.6f, 14.3f, 10.2f, 13.1f),
         )
         val topRightBlade = polyCurve(
             cubic(12f, 9.9f, 11.8f, 6.4f, 14.2f, 4.2f, 16.4f, 5.1f),
@@ -187,19 +288,24 @@ internal object SoundIconGeometry {
             cubic(14.1f, 12f, 17.6f, 11.8f, 19.8f, 14.2f, 18.9f, 16.4f),
             cubic(18.9f, 16.4f, 18.1f, 18.3f, 14.3f, 17.4f, 13.1f, 13.8f),
         )
+        val botLeftBlade = polyCurve(
+            cubic(12f, 14.1f, 12.2f, 17.6f, 9.8f, 19.8f, 7.6f, 18.9f),
+            cubic(7.6f, 18.9f, 5.7f, 18.1f, 6.6f, 14.3f, 10.2f, 13.1f),
+        )
         return IconShape(
-            arrayOf(
+            primary = arrayOf(
                 sampleSegment(topLeftBlade),
-                sampleSegment(botLeftBlade),
-                sampleArc(cx = 12f, cy = 12f, r = 2.1f, startDeg = 180f, endDeg = 360f),
-                sampleArc(cx = 12f, cy = 12f, r = 2.1f, startDeg = 180f, endDeg = 0f),
                 sampleSegment(topRightBlade),
                 sampleSegment(botRightBlade),
+                sampleSegment(botLeftBlade),
+            ),
+            accents = listOf(
+                sampleArc(cx = 12f, cy = 12f, r = 2.1f, startDeg = -90f, endDeg = 270f),
             ),
         )
     }
 
-    // 7. Car: minimal front-view cabin silhouette (6 native strokes)
+    // 7. Car: balanced cabin roof + 3-segment body shell (4 primary) + headlights & tires (4 accents)
     private fun buildCar(): IconShape {
         val cabinRoof = polyCurve(
             line(5.6f, 11.2f, 7.1f, 7.0f),
@@ -208,7 +314,7 @@ internal object SoundIconGeometry {
             cubic(14.3f, 5.2f, 15.5f, 5.2f, 16.5f, 5.9f, 16.9f, 7.0f),
             line(16.9f, 7.0f, 18.4f, 11.2f),
         )
-        val body = polyCurve(
+        val bodyPerimeter = polyCurve(
             line(5.8f, 11.2f, 18.2f, 11.2f),
             cubic(18.2f, 11.2f, 19.3f, 11.2f, 20.1f, 12.0f, 20.1f, 13.1f),
             line(20.1f, 13.1f, 20.1f, 15.5f),
@@ -218,44 +324,35 @@ internal object SoundIconGeometry {
             line(3.9f, 15.5f, 3.9f, 13.1f),
             cubic(3.9f, 13.1f, 3.9f, 12.0f, 4.7f, 11.2f, 5.8f, 11.2f),
         )
+        val bodyParts = splitCurveInto(bodyPerimeter, 3)
         return IconShape(
-            arrayOf(
+            primary = arrayOf(
                 sampleSegment(cabinRoof),
-                sampleSegment(line(6.4f, 17.0f, 6.4f, 19.0f)),
-                sampleSegment(body),
+                bodyParts[0],
+                bodyParts[1],
+                bodyParts[2],
+            ),
+            accents = listOf(
                 sampleSegment(line(7.2f, 14.1f, 8.4f, 14.1f)),
                 sampleSegment(line(15.6f, 14.1f, 16.8f, 14.1f)),
+                sampleSegment(line(6.4f, 17.0f, 6.4f, 19.0f)),
                 sampleSegment(line(17.6f, 17.0f, 17.6f, 19.0f)),
             ),
         )
     }
 
-    // 8. Plane: continuous top-down silhouette split at exact structural vertices into 6 segments
+    // 8. Plane: continuous clockwise silhouette split at structural symmetry points into 4 balanced arcs
     private fun buildPlane(): IconShape {
-        val leftWing = polyCurve(
-            line(10.4f, 9.1f, 4.0f, 13.1f),
-            cubic(4.0f, 13.1f, 3.7f, 13.3f, 3.6f, 13.7f, 3.8f, 14.0f),
-            line(3.8f, 14.0f, 4.2f, 14.8f),
-            cubic(4.2f, 14.8f, 4.35f, 15.1f, 4.7f, 15.2f, 5.0f, 15.1f),
-            line(5.0f, 15.1f, 10.4f, 13.2f),
-        )
-        val leftTail = polyCurve(
-            line(10.4f, 13.2f, 10.7f, 17.1f),
-            line(10.7f, 17.1f, 7.9f, 18.9f),
-            cubic(7.9f, 18.9f, 7.65f, 19.05f, 7.55f, 19.35f, 7.65f, 19.6f),
-            line(7.65f, 19.6f, 7.9f, 20.2f),
-            cubic(7.9f, 20.2f, 8.0f, 20.4f, 8.25f, 20.5f, 8.5f, 20.4f),
-            line(8.5f, 20.4f, 12.0f, 19.3f),
-        )
-        val leftNose = polyCurve(
-            cubic(12.0f, 3.6f, 11.05f, 3.6f, 10.4f, 4.55f, 10.4f, 5.9f),
-            line(10.4f, 5.9f, 10.4f, 9.1f),
-        )
-        val rightNose = polyCurve(
+        val topRight = polyCurve(
             cubic(12.0f, 3.6f, 12.95f, 3.6f, 13.6f, 4.55f, 13.6f, 5.9f),
             line(13.6f, 5.9f, 13.6f, 9.1f),
+            line(13.6f, 9.1f, 20.0f, 13.1f),
+            cubic(20.0f, 13.1f, 20.3f, 13.3f, 20.4f, 13.7f, 20.2f, 14.0f),
         )
-        val rightTail = polyCurve(
+        val bottomRight = polyCurve(
+            line(20.2f, 14.0f, 19.8f, 14.8f),
+            cubic(19.8f, 14.8f, 19.65f, 15.1f, 19.3f, 15.2f, 19.0f, 15.1f),
+            line(19.0f, 15.1f, 13.6f, 13.2f),
             line(13.6f, 13.2f, 13.3f, 17.1f),
             line(13.3f, 17.1f, 16.1f, 18.9f),
             cubic(16.1f, 18.9f, 16.35f, 19.05f, 16.45f, 19.35f, 16.35f, 19.6f),
@@ -263,26 +360,56 @@ internal object SoundIconGeometry {
             cubic(16.1f, 20.2f, 16.0f, 20.4f, 15.75f, 20.5f, 15.5f, 20.4f),
             line(15.5f, 20.4f, 12.0f, 19.3f),
         )
-        val rightWing = polyCurve(
-            line(13.6f, 9.1f, 20.0f, 13.1f),
-            cubic(20.0f, 13.1f, 20.3f, 13.3f, 20.4f, 13.7f, 20.2f, 14.0f),
-            line(20.2f, 14.0f, 19.8f, 14.8f),
-            cubic(19.8f, 14.8f, 19.65f, 15.1f, 19.3f, 15.2f, 19.0f, 15.1f),
-            line(19.0f, 15.1f, 13.6f, 13.2f),
+        val bottomLeft = polyCurve(
+            line(12.0f, 19.3f, 8.5f, 20.4f),
+            cubic(8.5f, 20.4f, 8.25f, 20.5f, 8.0f, 20.4f, 7.9f, 20.2f),
+            line(7.9f, 20.2f, 7.65f, 19.6f),
+            cubic(7.65f, 19.6f, 7.55f, 19.35f, 7.65f, 19.05f, 7.9f, 18.9f),
+            line(7.9f, 18.9f, 10.7f, 17.1f),
+            line(10.7f, 17.1f, 10.4f, 13.2f),
+            line(10.4f, 13.2f, 5.0f, 15.1f),
+            cubic(5.0f, 15.1f, 4.7f, 15.2f, 4.35f, 15.1f, 4.2f, 14.8f),
+            line(4.2f, 14.8f, 3.8f, 14.0f),
+        )
+        val topLeft = polyCurve(
+            cubic(3.8f, 14.0f, 3.6f, 13.7f, 3.7f, 13.3f, 4.0f, 13.1f),
+            line(4.0f, 13.1f, 10.4f, 9.1f),
+            line(10.4f, 9.1f, 10.4f, 5.9f),
+            cubic(10.4f, 5.9f, 10.4f, 4.55f, 11.05f, 3.6f, 12.0f, 3.6f),
         )
         return IconShape(
-            arrayOf(
-                sampleSegment(leftWing),
-                sampleSegment(leftTail),
-                sampleSegment(leftNose),
-                sampleSegment(rightNose),
-                sampleSegment(rightTail),
-                sampleSegment(rightWing),
+            primary = arrayOf(
+                sampleSegment(topLeft),
+                sampleSegment(topRight),
+                sampleSegment(bottomRight),
+                sampleSegment(bottomLeft),
             ),
+            accents = emptyList(),
         )
     }
 
-    // --- Pure-Kotlin curve primitives & uniform arc-length resampling ---
+    // --- Matching & pure-Kotlin curve helpers ---
+
+    private fun squaredDistance(a: FloatArray, b: FloatArray, reversed: Boolean): Double {
+        var sum = 0.0
+        for (i in 0 until POINTS_PER_STROKE) {
+            val j = if (reversed) (POINTS_PER_STROKE - 1 - i) else i
+            val dx = (a[i * 2] - b[j * 2]).toDouble()
+            val dy = (a[i * 2 + 1] - b[j * 2 + 1]).toDouble()
+            sum += dx * dx + dy * dy
+        }
+        return sum
+    }
+
+    private fun reverseStroke(src: FloatArray): FloatArray {
+        val out = FloatArray(src.size)
+        for (i in 0 until POINTS_PER_STROKE) {
+            val j = POINTS_PER_STROKE - 1 - i
+            out[i * 2] = src[j * 2]
+            out[i * 2 + 1] = src[j * 2 + 1]
+        }
+        return out
+    }
 
     private fun line(x0: Float, y0: Float, x1: Float, y1: Float): FloatArray =
         floatArrayOf(x0, y0, x1, y1)
