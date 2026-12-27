@@ -149,4 +149,58 @@ class SleepTimerEngineTest {
         nowMs += 1_000L
         assertTrue(engine.isExpired())
     }
+
+    @Test
+    fun restore_fallsBackToFullDurationForOutOfRangeSavedRemaining() {
+        val engine = SleepTimerEngine(clockMs = { 0L })
+
+        engine.restore(SleepTimerOption.THIRTY_MINUTES, savedRemainingMs = 0L)
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+
+        engine.restore(SleepTimerOption.THIRTY_MINUTES, savedRemainingMs = -500L)
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+
+        engine.restore(SleepTimerOption.THIRTY_MINUTES, savedRemainingMs = 99_999_999L)
+        assertEquals(1_800L, engine.currentRemainingSeconds())
+
+        engine.restore(SleepTimerOption.ENDLESS, savedRemainingMs = 500_000L)
+        assertNull(engine.currentRemainingMs())
+        assertNull(engine.currentRemainingSeconds())
+    }
+
+    @Test
+    fun seekToElapsedMs_updatesPausedTimerWithoutStartingAndClampsNegatives() {
+        var nowMs = 10_000L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.selectOption(SleepTimerOption.ONE_HOUR, currentlyPlaying = false)
+        engine.seekToElapsedMs(900_000L) // 15 min elapsed -> 45 min remaining
+        assertEquals(2_700L, engine.currentRemainingSeconds())
+
+        // Clock advances while paused -> remaining time must stay frozen
+        nowMs += 600_000L
+        assertEquals(2_700L, engine.currentRemainingSeconds())
+        assertFalse(engine.isExpired())
+
+        // Negative elapsed clamps cleanly to 0 elapsed (full duration)
+        engine.seekToElapsedMs(-5_000L)
+        assertEquals(0L, engine.currentElapsedMs())
+        assertEquals(3_600L, engine.currentRemainingSeconds())
+    }
+
+    @Test
+    fun switchingTimedOptionWhilePlaying_resetsDurationAndKeepsCountingDown() {
+        var nowMs = 0L
+        val engine = SleepTimerEngine(clockMs = { nowMs })
+
+        engine.selectOption(SleepTimerOption.THIRTY_MINUTES, currentlyPlaying = true)
+        nowMs += 600_000L
+        assertEquals(1_200L, engine.currentRemainingSeconds())
+
+        engine.selectOption(SleepTimerOption.TWO_HOURS, currentlyPlaying = true)
+        assertEquals(7_200L, engine.currentRemainingSeconds())
+
+        nowMs += 60_000L
+        assertEquals(7_140L, engine.currentRemainingSeconds())
+    }
 }

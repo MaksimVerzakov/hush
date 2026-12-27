@@ -8,8 +8,10 @@ import android.media.AudioManager
 import android.os.Looper
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import android.view.KeyEvent
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
 
 /**
  * Verifies HushPreferences and HushPlaybackService lifecycle:
@@ -57,20 +60,23 @@ class HushPlaybackServiceTest {
     }
 
     @Test
-    fun preferencesPersistSoundTimerAndRemainingWithSafeDefaults() {
+    fun preferencesPersistSoundTimerRemainingAndVisualBackgroundWithSafeDefaults() {
         val prefs = HushPreferences(context)
         assertEquals(SoundType.WHITE_NOISE, prefs.loadSound())
         assertEquals(SleepTimerOption.ENDLESS, prefs.loadTimerOption())
         assertEquals(null, prefs.loadPausedRemainingMs())
+        assertTrue(prefs.loadVisualBackgroundEnabled())
 
         prefs.saveSound(SoundType.WOMB)
         prefs.saveTimerOption(SleepTimerOption.THIRTY_MINUTES)
         prefs.savePausedRemainingMs(1_719_000L)
+        prefs.saveVisualBackgroundEnabled(false)
 
         val reloaded = HushPreferences(context)
         assertEquals(SoundType.WOMB, reloaded.loadSound())
         assertEquals(SleepTimerOption.THIRTY_MINUTES, reloaded.loadTimerOption())
         assertEquals(1_719_000L, reloaded.loadPausedRemainingMs())
+        assertFalse(reloaded.loadVisualBackgroundEnabled())
     }
 
     @Test
@@ -413,6 +419,280 @@ class HushPlaybackServiceTest {
         assertNotNull(wakeLock)
         assertFalse("WakeLock must be released on stop", wakeLock!!.isHeld)
         assertTrue("Service should stop itself on ACTION_STOP", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun audioFocusDeniedStaysPausedAndDoesNotHoldWakeLock() {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        shadowOf(audioManager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.WHITE_NOISE,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+
+        assertFalse("Playback must remain paused when audio focus is denied", PlaybackRepository.snapshot.value.isPlaying)
+        val wakeLock = ShadowPowerManager.getLatestWakeLock()
+        assertTrue("WakeLock must not be held when audio focus is denied", wakeLock == null || !wakeLock.isHeld)
+    }
+
+    @Test
+    fun permanentAudioFocusLossDoesNotAutoResumeOnSubsequentGain() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.PINK_NOISE,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+        assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val focusListener = shadowOf(audioManager).lastAudioFocusRequest.listener
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("Permanent focus loss must pause playback", PlaybackRepository.snapshot.value.isPlaying)
+        assertFalse("WakeLock must be released on permanent focus loss", ShadowPowerManager.getLatestWakeLock()!!.isHeld)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("Permanent focus loss must not auto-resume on later gain", PlaybackRepository.snapshot.value.isPlaying)
+    }
+
+    @Test
+    fun manualPauseDuringTransientFocusLossCancelsAutoResume() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.CAR,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val focusListener = shadowOf(audioManager).lastAudioFocusRequest.listener
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(PlaybackRepository.snapshot.value.isPlaying)
+
+        service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 2)
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(
+            "Manual pause during transient focus loss must prevent auto-resume",
+            PlaybackRepository.snapshot.value.isPlaying,
+        )
+    }
+
+    @Test
+    fun transientCanDuckKeepsPlaybackActiveThroughGain() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.PLANE,
+                timer = SleepTimerOption.ENDLESS,
+            ),
+            0,
+            1,
+        )
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val focusListener = shadowOf(audioManager).lastAudioFocusRequest.listener
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Ducking should keep playback active", PlaybackRepository.snapshot.value.isPlaying)
+
+        focusListener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+    }
+
+    @Test
+    fun pauseActionPreservesRemainingTimeAndReleasesWakeLock() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.RAIN,
+                timer = SleepTimerOption.THIRTY_MINUTES,
+            ),
+            0,
+            1,
+        )
+        service.handleSeekTo(5L * 60L * 1_000L)
+
+        service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 2)
+
+        assertFalse(PlaybackRepository.snapshot.value.isPlaying)
+        assertFalse("WakeLock must be released on pause", ShadowPowerManager.getLatestWakeLock()!!.isHeld)
+        val savedRemainingMs = HushPreferences(context).loadPausedRemainingMs()
+        assertNotNull("Paused remaining countdown should be persisted", savedRemainingMs)
+        assertTrue(
+            "Expected ~25 min remaining saved, got $savedRemainingMs",
+            savedRemainingMs!! in (24L * 60L * 1_000L)..(25L * 60L * 1_000L),
+        )
+    }
+
+    @Test
+    fun timerExpiryStopsPlaybackClearsSavedRemainingAndStopsService() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        service.onStartCommand(
+            HushPlaybackService.createPlayIntent(
+                context = context,
+                sound = SoundType.BROWN_NOISE,
+                timer = SleepTimerOption.THIRTY_MINUTES,
+            ),
+            0,
+            1,
+        )
+        assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+
+        // Advance past the 30-minute countdown and flush scheduled UI tick on main looper
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
+        shadowOf(Looper.getMainLooper()).runToEndOfTasks()
+
+        assertFalse("Playback must stop when timer expires", PlaybackRepository.snapshot.value.isPlaying)
+        assertEquals(
+            "Expired timer should reset to preset duration for next session",
+            SleepTimerOption.THIRTY_MINUTES.durationSeconds,
+            PlaybackRepository.snapshot.value.remainingSeconds,
+        )
+        assertNull(
+            "Paused remaining time must be cleared after clean timer expiry",
+            HushPreferences(context).loadPausedRemainingMs(),
+        )
+        assertFalse("WakeLock must be released on timer expiry", ShadowPowerManager.getLatestWakeLock()!!.isHeld)
+        assertTrue("Service should stop itself after timer expiry", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun mediaButtonColdStartPauseDoesNotTrapServiceInForeground() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+
+        val pauseButtonIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+            putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE))
+        }
+        service.onStartCommand(pauseButtonIntent, 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(PlaybackRepository.snapshot.value.isPlaying)
+        assertTrue(
+            "Cold-start PAUSE media button should stop service instead of staying in foreground",
+            shadowOf(service).isStoppedBySelf,
+        )
+    }
+
+    @Test
+    fun mediaSessionCallbackHandlesPlaySkipSeekPauseAndStop() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+        val callback = service.mediaSessionCallback
+
+        // Initial playback state must already expose media actions on cold start
+        val initialActions = service.lastPublishedPlaybackState?.actions ?: 0L
+        assertTrue(
+            "Cold-start MediaSession must advertise ACTION_PLAY",
+            (initialActions and PlaybackStateCompat.ACTION_PLAY) != 0L,
+        )
+
+        callback.onPlay()
+        assertTrue("onPlay should start playback", PlaybackRepository.snapshot.value.isPlaying)
+
+        callback.onSkipToNext()
+        assertEquals(SoundType.PINK_NOISE, PlaybackRepository.snapshot.value.selectedSound)
+
+        callback.onSkipToPrevious()
+        assertEquals(SoundType.WHITE_NOISE, PlaybackRepository.snapshot.value.selectedSound)
+
+        service.onStartCommand(
+            HushPlaybackService.createSelectTimerIntent(context, SleepTimerOption.THIRTY_MINUTES),
+            0,
+            2,
+        )
+        callback.onSeekTo(10L * 60L * 1_000L)
+        val remaining = PlaybackRepository.snapshot.value.remainingSeconds ?: 0L
+        assertTrue("Expected ~20 min remaining after seek, got $remaining", remaining in 1_198L..1_200L)
+
+        callback.onPause()
+        assertFalse("onPause should pause playback", PlaybackRepository.snapshot.value.isPlaying)
+
+        callback.onStop()
+        assertTrue("onStop should stop service", shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun servicePlaybackControllerDispatchesOnlyWhenServiceActiveOrOnPlay() {
+        val app = RuntimeEnvironment.getApplication()
+        val shadowApp = shadowOf(app)
+        val controller = ServicePlaybackController(context)
+
+        // Idle: sound & timer selections persist locally without starting the service
+        controller.selectSound(SoundType.FAN)
+        controller.selectTimer(SleepTimerOption.FOUR_HOURS)
+        assertNull(shadowApp.nextStartedService)
+        assertEquals(SoundType.FAN, HushPreferences(context).loadSound())
+        assertEquals(SleepTimerOption.FOUR_HOURS, HushPreferences(context).loadTimerOption())
+
+        // Toggling playback while paused dispatches ACTION_PLAY with chosen sound and timer
+        controller.togglePlayback()
+        val playIntent = shadowApp.nextStartedService
+        assertNotNull(playIntent)
+        assertEquals(HushPlaybackService.ACTION_PLAY, playIntent.action)
+        assertEquals(SoundType.FAN.name, playIntent.getStringExtra(HushPlaybackService.EXTRA_SOUND))
+        assertEquals(SleepTimerOption.FOUR_HOURS.name, playIntent.getStringExtra(HushPlaybackService.EXTRA_TIMER))
+
+        // Active service: sound & timer selections and pause toggle dispatch intents to service
+        PlaybackRepository.isServiceActive = true
+        PlaybackRepository.update { it.copy(isPlaying = true) }
+
+        controller.selectSound(SoundType.WOMB)
+        val soundIntent = shadowApp.nextStartedService
+        assertEquals(HushPlaybackService.ACTION_SELECT_SOUND, soundIntent.action)
+        assertEquals(SoundType.WOMB.name, soundIntent.getStringExtra(HushPlaybackService.EXTRA_SOUND))
+
+        controller.selectTimer(SleepTimerOption.ENDLESS)
+        val timerIntent = shadowApp.nextStartedService
+        assertEquals(HushPlaybackService.ACTION_SELECT_TIMER, timerIntent.action)
+        assertEquals(SleepTimerOption.ENDLESS.name, timerIntent.getStringExtra(HushPlaybackService.EXTRA_TIMER))
+
+        controller.togglePlayback()
+        val pauseIntent = shadowApp.nextStartedService
+        assertEquals(HushPlaybackService.ACTION_PAUSE, pauseIntent.action)
     }
 
     private fun latestPostedNotification(): Notification {

@@ -291,37 +291,40 @@ class HushPlaybackService : Service() {
         super.onDestroy()
     }
 
+    @VisibleForTesting
+    internal val mediaSessionCallback: MediaSessionCompat.Callback = object : MediaSessionCompat.Callback() {
+        override fun onPlay() {
+            resumeOnAudioFocusGain = false
+            promoteToForeground()
+            startPlayback(requestFocus = true)
+        }
+
+        override fun onPause() {
+            resumeOnAudioFocusGain = false
+            pausePlayback(immediateSilence = false, keepAudioFocus = false)
+        }
+
+        override fun onStop() {
+            resumeOnAudioFocusGain = false
+            stopPlaybackAndService()
+        }
+
+        override fun onSkipToPrevious() {
+            stepSound(-1)
+        }
+
+        override fun onSkipToNext() {
+            stepSound(1)
+        }
+
+        override fun onSeekTo(pos: Long) {
+            handleSeekTo(pos)
+        }
+    }
+
     private fun initMediaSession() {
         mediaSession = MediaSessionCompat(this, MEDIA_SESSION_TAG).apply {
-            setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() {
-                    resumeOnAudioFocusGain = false
-                    promoteToForeground()
-                    startPlayback(requestFocus = true)
-                }
-
-                override fun onPause() {
-                    resumeOnAudioFocusGain = false
-                    pausePlayback(immediateSilence = false, keepAudioFocus = false)
-                }
-
-                override fun onStop() {
-                    resumeOnAudioFocusGain = false
-                    stopPlaybackAndService()
-                }
-
-                override fun onSkipToPrevious() {
-                    stepSound(-1)
-                }
-
-                override fun onSkipToNext() {
-                    stepSound(1)
-                }
-
-                override fun onSeekTo(pos: Long) {
-                    handleSeekTo(pos)
-                }
-            })
+            setCallback(mediaSessionCallback)
             setMediaButtonReceiver(
                 MediaButtonReceiver.buildMediaButtonPendingIntent(
                     this@HushPlaybackService,

@@ -118,6 +118,27 @@ class SoundIconGeometryTest {
         }
     }
 
+    @Test
+    fun allSixtyFourSoundPairs_stayFiniteAndBoundedIncludingSpringOvershoot() {
+        val sounds = SoundType.entries
+        val out = SoundIconGeometry.shapeFor(sounds.first()).copyPrimary()
+
+        for (from in sounds) {
+            for (to in sounds) {
+                val plan = SoundIconGeometry.planFor(from, to)
+                for (progress in listOf(0f, 0.5f, 1f, 1.05f)) {
+                    SoundIconGeometry.interpolatePrimaryInto(plan, progress = progress, outPrimary = out)
+                    for (slot in 0 until SoundIconGeometry.PRIMARY_SLOTS) {
+                        for (v in out[slot]) {
+                            assertTrue("$from->$to @$progress not finite", v.isFinite())
+                            assertTrue("$from->$to @$progress coord $v out of bounds", v in 1f..23f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun assertStrokeValid(label: String, pts: FloatArray, minLength: Double) {
         assertEquals(SoundIconGeometry.POINTS_PER_STROKE * 2, pts.size)
         var length = 0.0

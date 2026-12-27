@@ -177,6 +177,91 @@ class SleepSoundSynthesizerTest {
     }
 
     @Test
+    fun duckingAndTimerFadeGains_attenuateAndRecoverRenderedAudio() {
+        val sampleRate = 44_100
+        val frames = 4_096
+        val buf = FloatArray(frames * 2)
+        val synth = SleepSoundSynthesizer(sampleRate = sampleRate, initialSound = SoundType.WHITE_NOISE)
+        synth.setPlaying(true)
+        repeat(4) { synth.renderStereo(buf, frames) }
+
+        fun measureRms(): Double {
+            synth.renderStereo(buf, frames)
+            var sumSq = 0.0
+            for (v in buf) sumSq += v * v
+            return sqrt(sumSq / buf.size)
+        }
+
+        val fullRms = measureRms()
+
+        // Ducking to 0.25f should smoothly attenuate RMS to roughly a quarter
+        synth.setDuckingGain(0.25f)
+        repeat(4) { synth.renderStereo(buf, frames) }
+        val duckedRms = measureRms()
+        val duckRatio = duckedRms / fullRms
+        assertTrue("Expected ducked RMS ratio near 0.25 (got $duckRatio)", duckRatio in 0.15..0.35)
+
+        // Restoring ducking gain to 1f recovers full volume
+        synth.setDuckingGain(1f)
+        repeat(4) { synth.renderStereo(buf, frames) }
+        val recoveredRms = measureRms()
+        assertTrue("Expected recovered RMS near full ($fullRms vs $recoveredRms)", recoveredRms > fullRms * 0.8)
+
+        // Timer fade gain to 0f attenuates smoothly to near-silence
+        synth.setTimerFadeGain(0f)
+        repeat(8) { synth.renderStereo(buf, frames) }
+        val fadedRms = measureRms()
+        assertTrue("Expected near-silent output when timer fade gain is 0 (got $fadedRms)", fadedRms < 0.002)
+    }
+
+    @Test
+    fun fastRandomAndSoftClip_handleEdgeInputsSafely() {
+        val rng = FastRandom(seed = 0L)
+        val samples = FloatArray(128) { rng.nextBipolarFloat() }
+        assertTrue("Zero seed must fall back to non-degenerate sequence", samples.toSet().size > 100)
+        assertTrue("All bipolar samples must stay in [-1, 1]", samples.all { it in -1f..1f })
+
+        assertEquals(0f, softClip(Float.NaN), 0f)
+        assertEquals(0f, softClip(Float.POSITIVE_INFINITY), 0f)
+        assertEquals(0f, softClip(Float.NEGATIVE_INFINITY), 0f)
+        assertTrue(softClip(100f) in 0.99f..1f)
+        assertTrue(softClip(-100f) in -1f..-0.99f)
+    }
+
+    @Test
+    fun renderStereo_handlesZeroFramesUndersizedBufferAndRapidSoundSwitches() {
+        val synth = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = SoundType.WHITE_NOISE)
+        val buf = FloatArray(2_048 * 2)
+
+        // Zero frames is a valid no-op
+        synth.renderStereo(buf, frameCount = 0)
+
+        // Undersized buffer must throw IllegalArgumentException
+        var threw = false
+        try {
+            synth.renderStereo(FloatArray(4), frameCount = 4)
+        } catch (_: IllegalArgumentException) {
+            threw = true
+        }
+        assertTrue("Expected IllegalArgumentException for undersized output buffer", threw)
+
+        // Switching while paused stays silent, then rapid mid-crossfade switch stays finite & bounded
+        synth.setSound(SoundType.RAIN)
+        synth.renderStereo(buf, frameCount = 2_048)
+        assertTrue(buf.all { it == 0f })
+
+        synth.setPlaying(true)
+        repeat(3) { synth.renderStereo(buf, frameCount = 2_048) }
+        synth.setSound(SoundType.FAN)
+        synth.renderStereo(buf, frameCount = 512)
+        synth.setSound(SoundType.PLANE)
+        repeat(4) {
+            synth.renderStereo(buf, frameCount = 2_048)
+            assertTrue(buf.all { it.isFinite() && it in -1f..1f })
+        }
+    }
+
+    @Test
     fun wombGenerator_hasDistinctLubDubRhythmOverQuietRestPhase() {
         val sampleRate = 44_100
         val generator = WombGenerator(sampleRate = sampleRate, seed = 42L)

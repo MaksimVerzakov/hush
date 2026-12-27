@@ -96,7 +96,7 @@ class DesignSystemGuardrailTest {
         )
         assertTrue("Expected ui/components directory to exist", componentsDir.exists())
 
-        val publicComposableRegex = Regex("""(?<!private\s)@Composable\s+fun\s+([A-Z][A-Za-z0-9_]*)\s*\(""")
+        val publicComposableRegex = Regex("""@Composable\s+(?:public\s+)?fun\s+([A-Z][A-Za-z0-9_]*)\s*\(""")
         val undocumented = mutableListOf<String>()
         var count = 0
 
@@ -105,9 +105,6 @@ class DesignSystemGuardrailTest {
             .forEach { file ->
                 val text = file.readText()
                 publicComposableRegex.findAll(text).forEach { match ->
-                    val start = match.range.first
-                    val snippet = text.substring(start, (match.range.last + 1).coerceAtMost(text.length))
-                    if (snippet.contains("private fun")) return@forEach
                     val name = match.groupValues[1]
                     count++
                     if (!designMd.contains("`$name`")) {
