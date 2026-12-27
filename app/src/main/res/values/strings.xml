@@ -42,4 +42,11 @@
 
     <!-- Section labels -->
     <string name="section_sounds">Sounds</string>
+
+    <!-- Notification & lock screen -->
+    <string name="notification_channel_name">Sleep sound playback</string>
+    <string name="notification_channel_description">Controls playback and shows the active sleep timer on the lock screen</string>
+    <string name="notification_fading_out">Fading out · %1$s</string>
+    <string name="notification_paused_timer">Paused · %1$s</string>
+    <string name="notification_paused_endless">Paused · Endless</string>
 </resources>

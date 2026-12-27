@@ -1,15 +1,18 @@
 package io.github.maksimverzakov.hush.ui
 
+import io.github.maksimverzakov.hush.audio.service.PlaybackController
+import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,7 +25,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HushViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
     fun setUp() {
@@ -36,7 +39,7 @@ class HushViewModelTest {
 
     @Test
     fun initialState_isDarkFirstPausedAndEndless() {
-        val viewModel = HushViewModel()
+        val viewModel = HushViewModel(FakePlaybackController())
         val state = viewModel.uiState.value
 
         assertEquals(SoundType.WHITE_NOISE, state.selectedSound)
@@ -69,90 +72,63 @@ class HushViewModelTest {
     }
 
     @Test
-    fun selectSound_switchesActiveSoundWithoutMixing() {
-        val viewModel = HushViewModel()
+    fun selectSoundAndTogglePlayback_delegatesToController() {
+        val controller = FakePlaybackController()
+        val viewModel = HushViewModel(controller)
 
         viewModel.selectSound(SoundType.RAIN)
         assertEquals(SoundType.RAIN, viewModel.uiState.value.selectedSound)
 
+        viewModel.togglePlayback()
+        assertTrue(viewModel.uiState.value.isPlaying)
+
         viewModel.selectSound(SoundType.WOMB)
         assertEquals(SoundType.WOMB, viewModel.uiState.value.selectedSound)
+        assertTrue(viewModel.uiState.value.isPlaying)
+
+        viewModel.togglePlayback()
+        assertFalse(viewModel.uiState.value.isPlaying)
     }
 
     @Test
-    fun timedPlayback_countsDownEntersFadeOutAndStopsAtZero() = runTest(testDispatcher) {
-        val viewModel = HushViewModel()
+    fun timerSheetAndFadeOutState_reflectControllerSnapshot() {
+        val controller = FakePlaybackController()
+        val viewModel = HushViewModel(controller)
 
         viewModel.openTimerSheet()
         assertTrue(viewModel.uiState.value.isTimerSheetVisible)
 
-        viewModel.selectTimer(SleepTimerOption.THIRTY_MINUTES)
+        viewModel.selectTimer(SleepTimerOption.TWO_HOURS)
         assertFalse(viewModel.uiState.value.isTimerSheetVisible)
-        assertEquals(1_800L, viewModel.uiState.value.remainingSeconds)
+        assertEquals(SleepTimerOption.TWO_HOURS, viewModel.uiState.value.selectedTimer)
+        assertEquals(7_200L, viewModel.uiState.value.remainingSeconds)
 
         viewModel.togglePlayback()
-        assertTrue(viewModel.uiState.value.isPlaying)
-
-        // Advance 29 minutes (1,740 seconds): 60 seconds left -> enters 1-minute fade-out
-        advanceTimeBy(1_740_000L)
-        runCurrent()
-        assertEquals(60L, viewModel.uiState.value.remainingSeconds)
+        controller.emitRemaining(45L)
         assertTrue(viewModel.uiState.value.isFadingOut)
-        assertTrue(viewModel.uiState.value.isPlaying)
-
-        // Advance final 60 seconds -> stops playback and resets timer duration for next play
-        advanceTimeBy(60_000L)
-        runCurrent()
-        assertFalse(viewModel.uiState.value.isPlaying)
-        assertEquals(1_800L, viewModel.uiState.value.remainingSeconds)
-    }
-
-    @Test
-    fun switchingSoundWhilePlaying_preservesPlaybackAndTimer() = runTest(testDispatcher) {
-        val viewModel = HushViewModel()
-        viewModel.selectTimer(SleepTimerOption.ONE_HOUR)
-        viewModel.togglePlayback()
-
-        advanceTimeBy(10_000L)
-        runCurrent()
-        assertEquals(3_590L, viewModel.uiState.value.remainingSeconds)
-
-        viewModel.selectSound(SoundType.AIRCRAFT_CABIN)
-        assertTrue(viewModel.uiState.value.isPlaying)
-        assertEquals(SoundType.AIRCRAFT_CABIN, viewModel.uiState.value.selectedSound)
-        assertEquals(3_590L, viewModel.uiState.value.remainingSeconds)
-
-        // Cleanly cancel coroutine before runTest finishes
-        viewModel.togglePlayback()
-    }
-
-    @Test
-    fun switchingToEndlessWhilePlaying_clearsRemainingTimeAndKeepsPlaying() = runTest(testDispatcher) {
-        val viewModel = HushViewModel()
-        viewModel.selectTimer(SleepTimerOption.THIRTY_MINUTES)
-        viewModel.togglePlayback()
-
-        advanceTimeBy(5_000L)
-        runCurrent()
-        assertEquals(1_795L, viewModel.uiState.value.remainingSeconds)
 
         viewModel.selectTimer(SleepTimerOption.ENDLESS)
-        assertTrue(viewModel.uiState.value.isPlaying)
         assertNull(viewModel.uiState.value.remainingSeconds)
-        assertFalse(viewModel.uiState.value.hasActiveTimer)
+        assertFalse(viewModel.uiState.value.isFadingOut)
     }
 
     @Test
-    fun cycleThemeMode_rotatesDarkLightSystemDark() {
-        val viewModel = HushViewModel()
+    fun cycleThemeMode_rotatesAndInvokesPersistenceCallback() {
+        val savedThemes = mutableListOf<ThemeMode>()
+        val viewModel = HushViewModel(
+            playbackController = FakePlaybackController(),
+            initialThemeMode = ThemeMode.DARK,
+            onThemeModeChanged = savedThemes::add,
+        )
 
-        assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
         viewModel.cycleThemeMode()
         assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
         viewModel.cycleThemeMode()
         assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
         viewModel.cycleThemeMode()
         assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+
+        assertEquals(listOf(ThemeMode.LIGHT, ThemeMode.SYSTEM, ThemeMode.DARK), savedThemes)
     }
 
     @Test
@@ -164,5 +140,31 @@ class HushViewModelTest {
         assertEquals("59:59", formatRemainingTime(3_599L))
         assertEquals("1:00:00", formatRemainingTime(3_600L))
         assertEquals("8:00:00", formatRemainingTime(28_800L))
+    }
+
+    private class FakePlaybackController : PlaybackController {
+        private val _snapshot = MutableStateFlow(PlaybackSnapshot())
+        override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
+
+        override fun selectSound(sound: SoundType) {
+            _snapshot.update { it.copy(selectedSound = sound) }
+        }
+
+        override fun togglePlayback() {
+            _snapshot.update { it.copy(isPlaying = !it.isPlaying) }
+        }
+
+        override fun selectTimer(option: SleepTimerOption) {
+            _snapshot.update {
+                it.copy(
+                    selectedTimer = option,
+                    remainingSeconds = option.durationSeconds,
+                )
+            }
+        }
+
+        fun emitRemaining(seconds: Long?) {
+            _snapshot.update { it.copy(remainingSeconds = seconds) }
+        }
     }
 }

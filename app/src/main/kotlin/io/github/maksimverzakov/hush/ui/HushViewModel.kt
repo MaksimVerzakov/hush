@@ -1,131 +1,100 @@
 package io.github.maksimverzakov.hush.ui
 
+import android.app.Application
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import io.github.maksimverzakov.hush.audio.service.HushPreferences
+import io.github.maksimverzakov.hush.audio.service.PlaybackController
+import io.github.maksimverzakov.hush.audio.service.ServicePlaybackController
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import io.github.maksimverzakov.hush.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 /**
- * Holds UI state for the main Hush screen.
- *
- * In Milestone 1, playback and timer ticks are managed purely in-memory so the UI shell
- * can be exercised and tested independently. Milestone 3 wires these intents to the
- * foreground MediaSession playback service.
+ * Connects the Compose UI to [PlaybackController] (backed by [HushPlaybackService])
+ * while managing purely local UI state (theme mode and sleep-timer sheet visibility).
  */
-class HushViewModel : ViewModel() {
+class HushViewModel(
+    private val playbackController: PlaybackController,
+    initialThemeMode: ThemeMode = ThemeMode.DARK,
+    private val onThemeModeChanged: (ThemeMode) -> Unit = {},
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HushUiState())
-    val uiState: StateFlow<HushUiState> = _uiState.asStateFlow()
+    private val themeMode = MutableStateFlow(initialThemeMode)
+    private val isTimerSheetVisible = MutableStateFlow(false)
 
-    private var timerJob: Job? = null
+    val uiState: StateFlow<HushUiState> = combine(
+        playbackController.snapshot,
+        themeMode,
+        isTimerSheetVisible,
+    ) { playback, theme, sheetVisible ->
+        HushUiState(
+            selectedSound = playback.selectedSound,
+            isPlaying = playback.isPlaying,
+            selectedTimer = playback.selectedTimer,
+            remainingSeconds = playback.remainingSeconds,
+            themeMode = theme,
+            isTimerSheetVisible = sheetVisible,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = HushUiState(
+            selectedSound = playbackController.snapshot.value.selectedSound,
+            isPlaying = playbackController.snapshot.value.isPlaying,
+            selectedTimer = playbackController.snapshot.value.selectedTimer,
+            remainingSeconds = playbackController.snapshot.value.remainingSeconds,
+            themeMode = initialThemeMode,
+            isTimerSheetVisible = false,
+        ),
+    )
 
     fun selectSound(sound: SoundType) {
-        _uiState.update { state ->
-            if (state.selectedSound == sound) state else state.copy(selectedSound = sound)
-        }
+        playbackController.selectSound(sound)
     }
 
     fun togglePlayback() {
-        val current = _uiState.value
-        if (current.isPlaying) {
-            pausePlayback()
-        } else {
-            startPlayback()
-        }
+        playbackController.togglePlayback()
     }
 
     fun openTimerSheet() {
-        _uiState.update { it.copy(isTimerSheetVisible = true) }
+        isTimerSheetVisible.value = true
     }
 
     fun dismissTimerSheet() {
-        _uiState.update { it.copy(isTimerSheetVisible = false) }
+        isTimerSheetVisible.value = false
     }
 
     fun selectTimer(option: SleepTimerOption) {
-        _uiState.update { state ->
-            state.copy(
-                selectedTimer = option,
-                remainingSeconds = option.durationSeconds,
-                isTimerSheetVisible = false,
-            )
-        }
-        if (_uiState.value.isPlaying) {
-            restartTimerIfNeeded()
-        } else {
-            cancelTimerJob()
-        }
+        isTimerSheetVisible.value = false
+        playbackController.selectTimer(option)
     }
 
     fun cycleThemeMode() {
-        _uiState.update { state ->
-            state.copy(themeMode = state.themeMode.next())
-        }
+        val next = themeMode.value.next()
+        themeMode.value = next
+        onThemeModeChanged(next)
     }
 
-    private fun startPlayback() {
-        _uiState.update { state ->
-            val initialRemaining = when {
-                state.selectedTimer == SleepTimerOption.ENDLESS -> null
-                state.remainingSeconds == null || state.remainingSeconds <= 0L ->
-                    state.selectedTimer.durationSeconds
-                else -> state.remainingSeconds
-            }
-            state.copy(
-                isPlaying = true,
-                remainingSeconds = initialRemaining,
-            )
-        }
-        restartTimerIfNeeded()
-    }
-
-    private fun pausePlayback() {
-        cancelTimerJob()
-        _uiState.update { it.copy(isPlaying = false) }
-    }
-
-    private fun restartTimerIfNeeded() {
-        cancelTimerJob()
-        val state = _uiState.value
-        if (!state.isPlaying || state.selectedTimer == SleepTimerOption.ENDLESS) {
-            return
-        }
-        timerJob = viewModelScope.launch {
-            while (true) {
-                delay(1_000L)
-                val current = _uiState.value
-                val remaining = current.remainingSeconds ?: break
-                if (!current.isPlaying) break
-                val next = remaining - 1L
-                if (next <= 0L) {
-                    _uiState.update {
-                        it.copy(
-                            isPlaying = false,
-                            remainingSeconds = it.selectedTimer.durationSeconds,
-                        )
-                    }
-                    break
-                } else {
-                    _uiState.update { it.copy(remainingSeconds = next) }
+    companion object {
+        fun factory(application: Application): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    val prefs = HushPreferences(application)
+                    val controller = ServicePlaybackController(application)
+                    return HushViewModel(
+                        playbackController = controller,
+                        initialThemeMode = prefs.loadThemeMode(),
+                        onThemeModeChanged = prefs::saveThemeMode,
+                    ) as T
                 }
             }
-        }
-    }
-
-    private fun cancelTimerJob() {
-        timerJob?.cancel()
-        timerJob = null
-    }
-
-    override fun onCleared() {
-        cancelTimerJob()
-        super.onCleared()
     }
 }
