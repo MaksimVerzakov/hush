@@ -1,18 +1,78 @@
 # Hush
 
-A clean, minimalistic, offline Android sleep sound app built with Kotlin and Jetpack Compose (Material 3).
+A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpack Compose, and Material 3.
 
-## Overview
+## Features (Version 1)
 
-- **6 procedurally generated sounds** (no recordings, no loop gaps, no sound licenses): White Noise, Brown Noise, Fan, Aircraft Cabin, Rain, and Womb
-- **One sound at a time** — calm, distraction-free bedside UI
-- **Endless playback** with optional sleep timer (30 min, 1h, 2h, 4h, 8h) and 1-minute fade-out
-- **Lock screen & Bluetooth friendly** — keeps playing with the screen locked and pauses immediately if a Bluetooth speaker disconnects
-- **100% offline, free, no ads, no IAP, no accounts, no data collection**
+- **6 procedurally generated sounds** (zero recordings, zero loop gaps, zero sound licenses):
+  - White noise
+  - Brown noise
+  - Fan
+  - Aircraft cabin
+  - Rain
+  - Womb *(fluid whoosh only; no heartbeat in v1)*
+- **Single-sound playback** — calm, distraction-free dark-first Material 3 bedside UI (with optional light & system themes).
+- **Endless playback & sleep timer** — play endlessly or set a timer for `30 min`, `1 hour`, `2 hours`, `4 hours`, or `8 hours` with a smooth 1-minute fade-out.
+- **Lock screen & Bluetooth friendly**:
+  - Keeps playing with the screen locked or the app closed via a `mediaPlayback` foreground service.
+  - Lock-screen media notification shows the active sound, Play/Pause control, and time left on the timer.
+  - Immediately pauses and flushes audio if a Bluetooth speaker (e.g., JBL) disconnects so noise never jumps to the phone's built-in speaker.
+- **100% offline & free**:
+  - Zero `INTERNET` or network permissions.
+  - No ads, no in-app purchases, no accounts, no analytics, and no data collection.
+  - Quiet on-screen reminder: *"Keep volume low near a baby"*.
 
-## Milestones
+## Building & Testing
 
-1. **Milestone 1**: Project scaffold, dark-first Material 3 theme & main UI shell
-2. **Milestone 2**: Procedural offline DSP audio synthesis engine (gapless, click-free)
-3. **Milestone 3**: Foreground media playback service, lock screen controls, sleep timer & Bluetooth disconnect handling
-4. **Milestone 4**: Polish, adaptive icon, offline/privacy audit, sideload APK & Play Store readiness
+Requires JDK 17 and Android SDK (API 36).
+
+```bash
+# Run all unit tests (DSP engine, monotonic sleep timer, ViewModel)
+./gradlew testDebugUnitTest
+
+# Build debug APK (ready for direct sideloading)
+./gradlew assembleDebug
+# Output: app/build/outputs/apk/debug/app-debug.apk
+
+# Build minified release APK
+./gradlew assembleRelease
+# Output: app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+## Release Stage 1: Direct APK Install & Overnight JBL Test
+
+1. Build and install the APK on your phone:
+   ```bash
+   ./gradlew assembleDebug
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+   *(Or copy `app-debug.apk` to your phone and install directly.)*
+2. Connect your JBL (or other Bluetooth speaker) and start a sound in **Hush**.
+3. Grant notification permission when prompted so lock-screen controls and countdown appear.
+4. **Verification checks**:
+   - Lock the screen and close the app from recents — playback continues seamlessly overnight.
+   - Verify the lock screen displays the sound name, Play/Pause control, and remaining timer (if set).
+   - Turn off or disconnect the Bluetooth speaker — playback pauses immediately without jumping to the phone speaker.
+   - *(Tip for aggressive OEM battery managers such as Samsung/Xiaomi/OnePlus: set Hush's battery usage to **Unrestricted** in Android App Info if the OEM kills background services overnight.)*
+
+## Release Stage 2: Google Play Free Public Release
+
+### Signing & Building the App Bundle (AAB)
+
+Export your upload keystore credentials (never commit keystores or passwords to Git) and run:
+
+```bash
+export HUSH_KEYSTORE_PATH=/path/to/hush-upload.jks
+export HUSH_KEYSTORE_PASSWORD=...
+export HUSH_KEY_ALIAS=...
+export HUSH_KEY_PASSWORD=...
+
+./gradlew bundleRelease
+# Output: app/build/outputs/bundle/release/app-release.aab
+```
+
+### Google Play Checklist
+- **Closed test requirement** (personal Play accounts created after 13 Nov 2023): run a closed test with **at least 12 testers opted in for 14 consecutive days** before applying for production access.
+- **Data Safety declaration**: No data collected, no data shared, no internet access.
+- **Foreground service declaration (`mediaPlayback`)**: Continuous local sleep-sound audio playback controlled by the user from the app and lock-screen media controls.
+- **Store listing copy**: Describe Hush simply as a free, offline ambient & sleep sound generator. **Make no medical or "proven to help babies sleep" claims.**
