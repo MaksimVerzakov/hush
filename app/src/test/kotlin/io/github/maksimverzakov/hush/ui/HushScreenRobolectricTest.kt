@@ -193,6 +193,31 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { up() }
     }
 
+    @Test
+    fun topRightAmbientVisualToggle_switchesBackgroundAnimationOnAndOff() {
+        val viewModel = HushViewModel(FakeController())
+
+        composeRule.setContent {
+            HushTheme {
+                HushRoute(viewModel = viewModel)
+            }
+        }
+
+        // Enabled by default: background canvas rendered and toggle offers to hide it
+        composeRule.onNodeWithTag("acoustic_turbulence_background").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // Toggled off: background canvas unmounted and toggle offers to show it again
+        composeRule.onNodeWithTag("acoustic_turbulence_background").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Show background animation").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // Toggled back on
+        composeRule.onNodeWithTag("acoustic_turbulence_background").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed()
+    }
+
     private class FakeController : PlaybackController {
         private val _snapshot = MutableStateFlow(PlaybackSnapshot())
         override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()

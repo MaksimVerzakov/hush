@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                     onSelectSound = viewModel::selectSound,
                     onTogglePlayback = viewModel::togglePlayback,
                     onSelectTimer = viewModel::selectTimer,
+                    onToggleVisualBackground = viewModel::toggleVisualBackground,
                 )
             }
         }

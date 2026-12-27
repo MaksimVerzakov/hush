@@ -45,6 +45,26 @@ class HushViewModelTest {
         assertFalse(state.isPlaying)
         assertEquals(SleepTimerOption.ENDLESS, state.selectedTimer)
         assertNull(state.remainingSeconds)
+        assertTrue(state.isVisualBackgroundEnabled)
+    }
+
+    @Test
+    fun toggleVisualBackground_updatesStateAndPersistsPreference() {
+        val savedValues = mutableListOf<Boolean>()
+        val viewModel = HushViewModel(
+            playbackController = FakePlaybackController(),
+            initialVisualBackgroundEnabled = false,
+            onVisualBackgroundChanged = { savedValues += it },
+        )
+
+        assertFalse(viewModel.uiState.value.isVisualBackgroundEnabled)
+
+        viewModel.toggleVisualBackground()
+        assertTrue(viewModel.uiState.value.isVisualBackgroundEnabled)
+
+        viewModel.toggleVisualBackground()
+        assertFalse(viewModel.uiState.value.isVisualBackgroundEnabled)
+        assertEquals(listOf(true, false), savedValues)
     }
 
     @Test
