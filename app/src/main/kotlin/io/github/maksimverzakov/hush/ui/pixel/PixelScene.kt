@@ -62,17 +62,27 @@ class PixelScene(val grid: PixelGrid) {
         }
     }
 
-    fun drawCentered(sprite: Sprite, area: CellRect, color: Int, scale: Int = 1, shiftY: Int = 0) = drawSprite(
+    fun drawCentered(sprite: Sprite, area: CellRect, color: Int, scale: Int = 1) = drawSprite(
         sprite = sprite,
         left = area.centerX - sprite.width * scale / 2,
-        top = area.centerY - sprite.height * scale / 2 + shiftY,
+        top = area.centerY - sprite.height * scale / 2,
         color = color,
         scale = scale,
     )
 
-    fun drawMorph(morph: PixelMorph, progress: Float, left: Int, top: Int, color: Int, clearEdges: Boolean = true) {
-        if (clearEdges) morph.forEachCell(progress) { x, y -> clearAround(left + x, top + y) }
-        morph.forEachCell(progress) { x, y -> plot(left + x, top + y, color) }
+    fun drawMorph(
+        morph: PixelMorph,
+        progress: Float,
+        left: Int,
+        top: Int,
+        color: Int,
+        scale: Int = 1,
+        clearEdges: Boolean = true,
+    ) {
+        if (clearEdges) morph.forEachCell(progress) { x, y -> clearAround(left + x * scale, top + y * scale) }
+        morph.forEachCell(progress) { x, y ->
+            for (j in 0 until scale) for (k in 0 until scale) plot(left + x * scale + k, top + y * scale + j, color)
+        }
     }
 
     fun drawDisc(area: CellRect, radius: Int, color: Int) {

@@ -80,6 +80,11 @@ class PixelSceneTest {
             for (i in drawn.indices) for (j in 0 until i) {
                 assertTrue("${drawn[i]} overlaps ${drawn[j]} on $w x $h", !overlap(drawn[i], drawn[j]))
             }
+            if (grid.textScale == 1) {
+                // The widest name, Brown, reaches 21 cells to each side.
+                assertTrue(grid.previous.left + grid.previous.width <= grid.name.centerX - 21)
+                assertTrue(grid.next.left >= grid.name.centerX + 21)
+            }
             for (touch in listOf(grid.previous, grid.next, grid.visualToggle, grid.button)) {
                 assertTrue(touch.width * grid.cellPx >= 48 * density)
             }

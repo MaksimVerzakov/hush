@@ -10,7 +10,7 @@
 
 Hush is an **always-dark, ultra-minimalistic Material 3** sleep sound app designed for distraction-free bedside use in a dark room:
 - **Always-Dark Bedside Palette:** Deep velvety midnight slate (`#0E1116`) instead of harsh pure-black/pure-white contrast, paired with subtle tonal elevation (`#141820` → `#1A1F29` → `#222936`), soft off-white ink (`#E3E7EE`) to minimize dark-room halation, and a desaturated moonlit blue-slate accent (`#B8C9E2`). No theme switcher and no light mode.
-- **Zero Chrome:** No top header, no segmented bar, no bottom banners or helper prose. Everything lives cleanly in the center of the dark canvas: the sound icon and name between two arrows, the unified digital sleep timer directly underneath (`∞`, `30:00`, `1:00:00`… + only the next option faded below), and the Play/Pause button right below it.
+- **Zero Chrome:** No top header, no segmented bar, no bottom banners or helper prose. Everything lives cleanly in the center of the dark canvas: the sound icon, its name between two arrows, the unified digital sleep timer directly underneath (`∞`, `30:00`, `1:00:00`… + only the next option faded below), and the Play/Pause button right below it.
 - **One Pixel Grid:** Background, icon, name, timer and buttons are drawn from the same square cells (`3.5dp`, always a whole number of screen pixels). Cells are on or off and nothing is blurred, outlined or faded in.
 - **2D Circular Gesture Ergonomics:** Swipe left/right anywhere on the screen to wrap circularly through the 8 sounds; swipe up/down anywhere to wrap circularly through timer durations. When Play is tapped, the selected duration (`30:00`) seamlessly begins counting down (`29:59`) in place.
 
@@ -76,9 +76,10 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 ## 5. Geometry, Spacing & Motion
 
-- **Centered Focal Composition (in cells):** `24` icon → `5` → `10` name → `7` → `5` timer → `7` → `5` next timer at `0.48` alpha → `10` → `28` round button. `PixelGrid` owns this layout. When a window is too short for the stack, such as a phone in landscape, the button moves beside the text.
+- **Centered Focal Composition (in cells):** `24` icon → `5` → `10` name → `7` → `5` timer → `7` → `5` next timer at `0.48` alpha → `10` → `28` round button. The arrows sit `28` cells from the middle of the name, inside the quiet area of the background. `PixelGrid` owns this layout. When a window is too short for the stack, such as a phone in landscape, the button moves beside the text.
 - **One Position Drives Everything:** a horizontal drag moves a single number. The icon, name and background are all drawn from it, so letting go, catching a swipe midway or reversing it never jumps. A swipe commits after `52dp` or on a quick flick, and settles with the speed of the finger.
-- **Pixels Travel:** in every icon, name and Play/Pause change each cell moves to a place in the next picture (`PixelMorph`, shortest total distance). Never crossfade.
+- **The Timer Changes in Place:** a vertical drag works the same way for the timer. The time never slides, so it can't cover the sound name.
+- **Pixels Travel:** in every icon, name, timer and Play/Pause change each cell moves to a place in the next picture (`PixelMorph`, shortest total distance). Never crossfade.
 - **Background (`PixelField`):** one rule per sound, a few percent of cells lit, about 20 frames a second while playing and drawn off the main thread:
   - White: every cell has an equal chance to light up. Pink: small to large grains share the light equally. Brown: slow random-walk lines. Womb: a ring per lub and a fainter one per dub at 66 beats a minute. Rain: falling drops with splashes. Fan: four sweeping blades. Car: a night road. Plane: streaks of air above cloud.
   - Pausing or fading out removes cells instead of dimming them. It holds still when paused and when the phone is set to remove animations.

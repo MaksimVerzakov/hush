@@ -35,6 +35,8 @@ data class PixelGrid(
         const val NAME_CAP_HEIGHT = 10
         const val DIGIT_HEIGHT = 5
         const val BUTTON_SIZE = 28
+        /** From the middle of the name to the middle of an arrow. The widest name reaches 21 cells. */
+        const val ARROW_DISTANCE = 28
         private const val CELL_DP = 3.5f
         private const val MAX_CELLS_ON_SHORT_SIDE = 130f
         private const val LARGE_TEXT_FONT_SCALE = 1.5f
@@ -84,8 +86,8 @@ data class PixelGrid(
             } else {
                 CellRect(centerX - BUTTON_SIZE / 2, previewTop + DIGIT_HEIGHT * s + 10, BUTTON_SIZE, BUTTON_SIZE)
             }
-            val reach = if (sideBySide) min(centerX - left, 52) else (right - left) / 2
-            val arrowTop = icon.centerY - touch / 2
+            // Arrows sit close to the name. Double-size names need that room, so there they flank the icon.
+            val arrowTop = (if (s == 1) name else icon).centerY - touch / 2
             return PixelGrid(
                 cellPx = cell,
                 cols = cols,
@@ -95,8 +97,8 @@ data class PixelGrid(
                 name = name,
                 timer = timer,
                 timerPreview = preview,
-                previous = CellRect(centerX - reach + 2, arrowTop, touch, touch),
-                next = CellRect(centerX + reach - 2 - touch, arrowTop, touch, touch),
+                previous = CellRect(centerX - ARROW_DISTANCE - touch / 2, arrowTop, touch, touch),
+                next = CellRect(centerX + ARROW_DISTANCE - touch / 2, arrowTop, touch, touch),
                 button = button,
                 visualToggle = CellRect(right - touch - 2, top + 2, touch, touch),
             )

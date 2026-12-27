@@ -2,6 +2,7 @@ package io.github.maksimverzakov.hush.ui.components
 
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -18,12 +19,14 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -69,7 +72,6 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelScene
 import io.github.maksimverzakov.hush.ui.pixel.PixelText
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -81,13 +83,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * [soundPosition] is the one number behind every sound change: whole values are the sounds in order
  * (repeating in both directions) and fractions are the way between two of them. Finger, icon, name
- * and background all follow it. [timerShiftPx] moves the timer with a vertical drag.
+ * and background all follow it. [timerPosition] does the same for the sleep timer options.
  */
 @Composable
 fun PixelStage(
     uiState: HushUiState,
     soundPosition: () -> Float,
-    timerShiftPx: () -> Float,
+    timerPosition: () -> Float,
     onSelectSound: (SoundType) -> Unit,
     onSelectTimer: (SleepTimerOption) -> Unit,
     onTogglePlayback: () -> Unit,
@@ -110,7 +112,7 @@ fun PixelStage(
             insetBottomPx = bars.getBottom(density),
         )
         val playPress = remember { MutableInteractionSource() }
-        PixelPicture(uiState, grid, soundPosition, timerShiftPx, playPress)
+        PixelPicture(uiState, grid, soundPosition, timerPosition, playPress)
         TouchAreas(
             uiState = uiState,
             grid = grid,
@@ -128,7 +130,7 @@ private fun PixelPicture(
     uiState: HushUiState,
     grid: PixelGrid,
     soundPosition: () -> Float,
-    timerShiftPx: () -> Float,
+    timerPosition: () -> Float,
     playPress: MutableInteractionSource,
 ) {
     val sounds = SoundType.entries
@@ -168,9 +170,9 @@ private fun PixelPicture(
     )
 
     val timerText = timerText(uiState)
-    val timerSprite = remember(timerText) { PixelArt.duration(timerText) }
-    val nextTimerText = stringResource(nextTimer(uiState.selectedTimer).labelRes)
-    val nextTimerSprite = remember(nextTimerText) { PixelArt.duration(nextTimerText) }
+    val timerLabels = SleepTimerOption.entries.map { stringResource(it.labelRes) }
+    val leavingTimer = rememberLeavingTimer(uiState.selectedTimer, timerText, timerPosition)
+    val durations = remember { DurationMorphs() }
 
     val colors = MaterialTheme.colorScheme
     val isCountingDown = uiState.isPlaying && uiState.remainingSeconds != null &&
@@ -202,14 +204,36 @@ private fun PixelPicture(
         drawChanging(iconSprites, iconMorphs, grid.icon, colors.primary.toArgb())
         drawChanging(nameSprites, nameMorphs, grid.name, colors.onSurface.toArgb())
 
-        val shift = (timerShiftPx() / grid.cellPx).roundToInt()
-        scene.drawCentered(timerSprite, grid.timer, timerColor, grid.textScale, shift)
-        scene.drawCentered(
-            nextTimerSprite,
+        // The timer stays in its place and its pixels rearrange into the next time.
+        val timerAt = timerPosition()
+        val timerBase = floor(timerAt + SETTLED).toInt()
+        val timerProgress = (timerAt - timerBase).let { if (it < SETTLED) 0f else it }
+        fun label(step: Int) = timerLabels[(timerBase + step).mod(timerLabels.size)]
+        fun activeTime(step: Int): String = when (val option = (timerBase + step).mod(timerLabels.size)) {
+            uiState.selectedTimer.ordinal -> timerText
+            leavingTimer?.first -> leavingTimer.second
+            else -> timerLabels[option]
+        }
+        fun drawDuration(from: String, to: String, area: CellRect, color: Int) {
+            if (timerProgress == 0f) {
+                scene.drawCentered(durations.sprite(from), area, color, grid.textScale)
+            } else {
+                scene.drawMorph(
+                    durations.between(from, to),
+                    timerProgress,
+                    left = area.centerX - MORPH_CENTER * grid.textScale,
+                    top = area.top,
+                    color = color,
+                    scale = grid.textScale,
+                )
+            }
+        }
+        drawDuration(activeTime(0), activeTime(1), grid.timer, timerColor)
+        drawDuration(
+            label(1),
+            label(2),
             grid.timerPreview,
             colors.onSurfaceVariant.copy(alpha = PREVIEW_ALPHA).toArgb(),
-            grid.textScale,
-            shift,
         )
         val arrowColor = colors.onSurfaceVariant.toArgb()
         scene.drawCentered(PixelArt.previous, grid.previous, arrowColor)
@@ -257,6 +281,45 @@ private class PixelSurface(private val grid: PixelGrid) {
         bitmaps[current].setPixels(scene.argb, 0, grid.cols, 0, 0, grid.cols, grid.rows)
         return images[current]
     }
+}
+
+/**
+ * The option that was just replaced and the time it last showed, until the change has finished.
+ * Without it a running countdown would jump back to its full length on its way out.
+ */
+@Composable
+private fun rememberLeavingTimer(
+    selected: SleepTimerOption,
+    text: String,
+    position: () -> Float,
+): Pair<Int, String>? {
+    val shown = remember { arrayOf(selected.ordinal to text) }
+    var leaving by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val previous = shown[0]
+    val changed = previous.first != selected.ordinal
+    SideEffect {
+        if (changed) leaving = previous
+        shown[0] = selected.ordinal to text
+    }
+    LaunchedEffect(selected) {
+        snapshotFlow { (position() - selected.ordinal).mod(SleepTimerOption.entries.size.toFloat()) }
+            .first { it < SETTLED || it > SleepTimerOption.entries.size - SETTLED }
+        leaving = null
+    }
+    return if (changed) previous else leaving
+}
+
+/** Timer sprites and the pixel routes between them. The routes are short enough to work out when needed. */
+private class DurationMorphs {
+    private val sprites = LruCache<String, Sprite>(8)
+    private val morphs = LruCache<Pair<String, String>, PixelMorph>(8)
+
+    fun sprite(text: String): Sprite =
+        sprites[text] ?: PixelArt.duration(text).also { sprites.put(text, it) }
+
+    fun between(from: String, to: String): PixelMorph = morphs[from to to]
+        ?: PixelMorph.between(sprite(from).centeredAt(MORPH_CENTER), sprite(to).centeredAt(MORPH_CENTER))
+            .also { morphs.put(from to to, it) }
 }
 
 /** Works out the pixel routes between neighbouring sprites off the main thread. Null until ready. */

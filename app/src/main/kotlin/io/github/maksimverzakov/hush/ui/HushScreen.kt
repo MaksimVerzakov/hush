@@ -1,6 +1,7 @@
 package io.github.maksimverzakov.hush.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -31,7 +32,6 @@ import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.tanh
 import kotlinx.coroutines.launch
 
 private enum class DragAxis { NONE, HORIZONTAL, VERTICAL }
@@ -71,20 +71,19 @@ fun HushScreen(
     val density = LocalDensity.current
     val commitDistancePx = with(density) { 52.dp.toPx() }
     val axisLockSlopPx = with(density) { 12.dp.toPx() }
-    val maxTimerDragPx = with(density) { 32.dp.toPx() }
+    val travelPerTimerPx = with(density) { 160.dp.toPx() }
 
     // One continuous position drives the icon, name and background. Whole numbers are sounds, so a
     // swipe that is let go, caught again or reversed always carries on from where it is.
     val soundPosition = remember { Animatable(uiState.selectedSound.ordinal.toFloat()) }
-    val timerShift = remember { Animatable(0f) }
+    val timerPosition = remember { Animatable(uiState.selectedTimer.ordinal.toFloat()) }
 
-    // Follow the selected sound by the shortest way round, whoever changed it (tap, swipe, lock screen).
+    // Follow the selected sound and timer by the shortest way round, whoever changed it (tap, swipe, lock screen).
     LaunchedEffect(uiState.selectedSound) {
-        val count = SoundType.entries.size
-        val from = soundPosition.targetValue.roundToInt()
-        val forward = (uiState.selectedSound.ordinal - from).mod(count)
-        val delta = if (forward > count / 2) forward - count else forward
-        if (delta != 0) soundPosition.animateTo((from + delta).toFloat(), SettleSpring)
+        soundPosition.settleOn(uiState.selectedSound.ordinal, SoundType.entries.size)
+    }
+    LaunchedEffect(uiState.selectedTimer) {
+        timerPosition.settleOn(uiState.selectedTimer.ordinal, SleepTimerOption.entries.size)
     }
 
     Box(
@@ -99,12 +98,15 @@ fun HushScreen(
                 var lockedAxis = DragAxis.NONE
                 var startPosition = 0f
                 var startSound = 0
+                var startTimerPosition = 0f
+                var startTimer = 0
 
-                fun settle(steps: Int, positionVelocity: Float) {
-                    scope.launch {
-                        soundPosition.animateTo((startSound + steps).toFloat(), SettleSpring, positionVelocity)
-                    }
-                    scope.launch { timerShift.animateTo(0f, SettleSpring) }
+                fun settleSound(steps: Int, velocity: Float) {
+                    scope.launch { soundPosition.animateTo((startSound + steps).toFloat(), SettleSpring, velocity) }
+                }
+
+                fun settleTimer(steps: Int, velocity: Float) {
+                    scope.launch { timerPosition.animateTo((startTimer + steps).toFloat(), SettleSpring, velocity) }
                 }
 
                 detectDragGestures(
@@ -114,8 +116,13 @@ fun HushScreen(
                         lockedAxis = DragAxis.NONE
                         startPosition = soundPosition.value
                         startSound = soundPosition.targetValue.roundToInt()
+                        startTimerPosition = timerPosition.value
+                        startTimer = timerPosition.targetValue.roundToInt()
                     },
-                    onDragCancel = { settle(steps = 0, positionVelocity = 0f) },
+                    onDragCancel = {
+                        settleSound(steps = 0, velocity = 0f)
+                        settleTimer(steps = 0, velocity = 0f)
+                    },
                     onDrag = { change, dragAmount ->
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
                         total += dragAmount
@@ -129,8 +136,9 @@ fun HushScreen(
                                 scope.launch { soundPosition.snapTo(position) }
                             }
                             DragAxis.VERTICAL -> {
-                                val damped = maxTimerDragPx * tanh(total.y / (maxTimerDragPx * 1.6f))
-                                scope.launch { timerShift.snapTo(damped) }
+                                val position = (startTimerPosition - total.y / travelPerTimerPx)
+                                    .coerceIn(startTimer - 1f, startTimer + 1f)
+                                scope.launch { timerPosition.snapTo(position) }
                             }
                             DragAxis.NONE -> Unit
                         }
@@ -139,21 +147,15 @@ fun HushScreen(
                         val velocity = velocityTracker.calculateVelocity()
                         if (lockedAxis == DragAxis.VERTICAL) {
                             val steps = commitSteps(-total.y, -velocity.y, commitDistancePx)
-                            if (steps != 0) {
-                                val timers = SleepTimerOption.entries
+                            settleTimer(steps, velocity = -velocity.y / travelPerTimerPx)
+                            val timer = SleepTimerOption.entries[(startTimer + steps).mod(SleepTimerOption.entries.size)]
+                            if (timer != currentTimer) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelectTimer(timers[(currentTimer.ordinal + steps).mod(timers.size)])
-                                // The new time arrives from the side the old one was heading away from.
-                                scope.launch {
-                                    timerShift.snapTo(steps * maxTimerDragPx / 2)
-                                    timerShift.animateTo(0f, SettleSpring)
-                                }
-                            } else {
-                                settle(steps = 0, positionVelocity = 0f)
+                                currentOnSelectTimer(timer)
                             }
                         } else {
                             val steps = commitSteps(-total.x, -velocity.x, commitDistancePx)
-                            settle(steps, positionVelocity = -velocity.x / travelPerSoundPx)
+                            settleSound(steps, velocity = -velocity.x / travelPerSoundPx)
                             val sound = SoundType.entries[(startSound + steps).mod(SoundType.entries.size)]
                             if (sound != currentSound) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -167,13 +169,21 @@ fun HushScreen(
         PixelStage(
             uiState = uiState,
             soundPosition = { soundPosition.value },
-            timerShiftPx = { timerShift.value },
+            timerPosition = { timerPosition.value },
             onSelectSound = onSelectSound,
             onSelectTimer = onSelectTimer,
             onTogglePlayback = onTogglePlayback,
             onToggleVisualBackground = onToggleVisualBackground,
         )
     }
+}
+
+/** Moves to [index] the short way round a loop of [count] items, unless it is already heading there. */
+private suspend fun Animatable<Float, AnimationVector1D>.settleOn(index: Int, count: Int) {
+    val from = targetValue.roundToInt()
+    val forward = (index - from).mod(count)
+    val delta = if (forward > count / 2) forward - count else forward
+    if (delta != 0) animateTo((from + delta).toFloat(), SettleSpring)
 }
 
 /**
