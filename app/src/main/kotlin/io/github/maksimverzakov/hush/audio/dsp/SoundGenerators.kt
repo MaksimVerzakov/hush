@@ -134,90 +134,171 @@ class AircraftCabinGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
 }
 
 /**
- * Natural steady rainfall: pink-noise rain sheet + distant low wash + stochastic
- * soft droplet impulses (zero loops, zero heap allocations per sample).
+ * Natural steady rainfall built purely from layered filtered broadband noise (zero sine oscillators):
+ * - Distant warm rain wash (low-passed pink noise)
+ * - Steady rain curtain with subtle organic gust modulation
+ * - Stochastic filtered-noise micro-bursts for soft surface patter (fine & heavier drops)
  */
 class RainGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
     private val sr = sampleRate.toFloat().coerceAtLeast(8_000f)
     private val rng = FastRandom(seed)
     private val pink = PinkNoiseFilter()
 
-    private val rainSheetHp = BiquadFilter(sampleRate).configureHighPass(cutoffHz = 420f, q = 0.7f)
-    private val rainSheetLp = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 5_800f, q = 0.7f)
-    private val distantWashLp = OnePoleLowPass(sampleRate, cutoffHz = 220f)
+    private val distantWashLp = OnePoleLowPass(sampleRate, cutoffHz = 420f)
+    private val curtainHp = BiquadFilter(sampleRate).configureHighPass(cutoffHz = 520f, q = 0.65f)
+    private val curtainLp = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 4_600f, q = 0.65f)
+
+    // Two organic filtered-noise patter bands (no tonal sine pings)
+    private val fineDropBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 2_600f, q = 0.95f)
+    private val heavyDropBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 1_100f, q = 0.85f)
+    private val finalWarmLp = OnePoleLowPass(sampleRate, cutoffHz = 6_400f)
     private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 35f)
 
-    // Fixed pool of droplet resonators to avoid any per-sample object allocation
-    private val dropCount = 8
-    private val dropAmp = FloatArray(dropCount)
-    private val dropDecay = FloatArray(dropCount)
-    private val dropPhase = FloatArray(dropCount)
-    private val dropPhaseInc = FloatArray(dropCount)
-    private val dropTriggerProb = 26f / sr // ~26 soft droplets/sec per channel
-    private var nextDropSlot = 0
+    private val gustInc1 = 2.0 * PI * 0.11 / sampleRate.toDouble()
+    private val gustInc2 = 2.0 * PI * 0.067 / sampleRate.toDouble()
+    private var gustPhase1 = (rng.nextUnitFloat() * TWO_PI)
+    private var gustPhase2 = (rng.nextUnitFloat() * TWO_PI)
+
+    // Allocation-free stochastic noise-burst envelopes for fine & heavier raindrop patter
+    private val fineTriggerProb = 55f / sr
+    private var fineEnv = 0f
+    private var fineDecay = exp(-1.0 / (0.004 * sr)).toFloat()
+
+    private val heavyTriggerProb = 14f / sr
+    private var heavyTargetEnv = 0f
+    private var heavySmoothedEnv = 0f
+    private var heavyDecay = exp(-1.0 / (0.011 * sr)).toFloat()
+    private val heavyAttackAlpha = (1.0 - exp(-1.0 / (0.0015 * sr))).toFloat()
 
     override fun nextSample(): Float {
-        val white = rng.nextBipolarFloat()
-        val pinkSample = pink.process(white)
+        val whiteBed = rng.nextBipolarFloat()
+        val whiteDrop = rng.nextBipolarFloat()
+        val pinkSample = pink.process(whiteBed)
 
-        val sheet = rainSheetLp.process(rainSheetHp.process(pinkSample)) * 0.58f
-        val wash = distantWashLp.process(pinkSample) * 0.38f
+        val gust = 1.0f + (sin(gustPhase1) * 0.045 + sin(gustPhase2) * 0.035).toFloat()
+        gustPhase1 += gustInc1
+        if (gustPhase1 >= TWO_PI) gustPhase1 -= TWO_PI
+        gustPhase2 += gustInc2
+        if (gustPhase2 >= TWO_PI) gustPhase2 -= TWO_PI
 
-        if (rng.nextUnitFloat() < dropTriggerProb) {
-            val slot = nextDropSlot
-            nextDropSlot = (nextDropSlot + 1) % dropCount
-            val freqHz = 950f + rng.nextUnitFloat() * 2_800f
-            val decaySeconds = 0.012f + rng.nextUnitFloat() * 0.032f
-            dropAmp[slot] = 0.06f + rng.nextUnitFloat() * 0.14f
-            dropDecay[slot] = exp(-1.0 / (decaySeconds * sr)).toFloat()
-            dropPhase[slot] = 0f
-            dropPhaseInc[slot] = (2.0 * PI * freqHz / sr).toFloat()
+        val wash = distantWashLp.process(pinkSample) * 0.56f
+        val curtain = curtainLp.process(curtainHp.process(pinkSample)) * 0.64f * gust
+
+        // Fine droplet splatter (short filtered noise burst)
+        if (rng.nextUnitFloat() < fineTriggerProb) {
+            val strength = 0.25f + rng.nextUnitFloat() * 0.55f
+            if (strength > fineEnv) fineEnv = strength
+            val decaySec = 0.0022 + rng.nextUnitFloat() * 0.0045
+            fineDecay = exp(-1.0 / (decaySec * sr)).toFloat()
         }
+        fineEnv *= fineDecay
+        val fineDrops = fineDropBand.process(whiteDrop * fineEnv) * 0.34f
 
-        var drops = 0f
-        for (i in 0 until dropCount) {
-            val amp = dropAmp[i]
-            if (amp > 0.0004f) {
-                val p = dropPhase[i]
-                // Damped ping blended with a tiny noise splash
-                drops += amp * (sin(p.toDouble()).toFloat() * 0.65f + white * 0.35f)
-                dropPhase[i] = p + dropPhaseInc[i]
-                dropAmp[i] = amp * dropDecay[i]
-            } else {
-                dropAmp[i] = 0f
-            }
+        // Heavier soft droplets (smoothed attack + mid-band filtered noise burst)
+        if (rng.nextUnitFloat() < heavyTriggerProb) {
+            val strength = 0.30f + rng.nextUnitFloat() * 0.65f
+            if (strength > heavyTargetEnv) heavyTargetEnv = strength
+            val decaySec = 0.007 + rng.nextUnitFloat() * 0.011
+            heavyDecay = exp(-1.0 / (decaySec * sr)).toFloat()
         }
+        heavyTargetEnv *= heavyDecay
+        heavySmoothedEnv += heavyAttackAlpha * (heavyTargetEnv - heavySmoothedEnv)
+        val heavyDrops = heavyDropBand.process(whiteDrop * heavySmoothedEnv) * 0.42f
 
-        return dcBlock.process(sheet + wash + drops) * 0.72f
+        val combined = wash + curtain + fineDrops + heavyDrops
+        return dcBlock.process(finalWarmLp.process(combined)) * 0.68f
+    }
+
+    companion object {
+        private const val TWO_PI = 2.0 * PI
     }
 }
 
 /**
- * Warm, deeply muffled intrauterine fluid whoosh with slow rhythmic swell.
- * Deliberately excludes a distinct heartbeat sound (explicitly out of scope for v1).
+ * Warm, deeply muffled intrauterine fluid ambience with a gentle resting maternal
+ * lub-dub heartbeat rhythm (~66 BPM) and submerged arterial blood-flow swoosh.
  */
 class WombGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
+    private val sr = sampleRate.toDouble().coerceAtLeast(8_000.0)
     private val rng = FastRandom(seed)
     private val pink = PinkNoiseFilter()
-    private val lowPassStage1 = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 230f, q = 0.72f)
-    private val lowPassStage2 = OnePoleLowPass(sampleRate, cutoffHz = 190f)
-    private val warmthResonance = BiquadFilter(sampleRate).configureBandPass(centerHz = 135f, q = 1.1f)
-    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 24f)
 
-    private val swellInc = 2.0 * PI * 0.24 / sampleRate.toDouble()
-    private var swellPhase = 0.0
+    private val fluidLowPass1 = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 220f, q = 0.72f)
+    private val fluidLowPass2 = OnePoleLowPass(sampleRate, cutoffHz = 175f)
+    private val arterialBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 165f, q = 0.95f)
+    private val cocoonOutLp = OnePoleLowPass(sampleRate, cutoffHz = 240f)
+    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 26f)
+
+    // Resting maternal rhythm (~66 BPM -> 0.909 s per cycle).
+    // Deterministic phase start keeps L/R channels phase-aligned on the centered heartbeat pulse.
+    private val cycleSamples = sr * (60.0 / 66.0)
+    private var cyclePos = 0.0
+
+    private val breathInc = TWO_PI * 0.22 / sr
+    private var breathPhase = 0.0
+
+    // Sub-low pitch-gliding oscillator phase for muffled lub & dub thumps
+    private var thumpPhase = 0.0
 
     override fun nextSample(): Float {
         val pinkSample = pink.process(rng.nextBipolarFloat())
-        val muffled = lowPassStage2.process(lowPassStage1.process(pinkSample))
-        val warm = warmthResonance.process(pinkSample) * 0.28f
+        val baseFluid = fluidLowPass2.process(fluidLowPass1.process(pinkSample))
+        val arterialNoise = arterialBand.process(pinkSample)
 
-        // Smooth sinusoidal whoosh modulation (0.82 .. 1.18)
-        val swell = 1.0f + (0.18 * (0.5 * (1.0 - cos(swellPhase)) * 2.0 - 1.0)).toFloat()
-        swellPhase += swellInc
-        if (swellPhase >= TWO_PI) swellPhase -= TWO_PI
+        val tSec = cyclePos / sr
+        cyclePos += 1.0
+        if (cyclePos >= cycleSamples) {
+            cyclePos -= cycleSamples
+            thumpPhase = 0.0
+        }
 
-        return dcBlock.process((muffled * 1.15f + warm) * swell) * 0.85f
+        // Gentle lub-dub muffled thump + warm arterial whoosh surge
+        var thumpEnv = 0.0
+        var thumpFreqHz = 52.0
+        var whooshBoost = 0.0
+
+        when {
+            // "Lub" (primary muffled thump: 0.00s .. 0.11s)
+            tSec < 0.11 -> {
+                val u = tSec / 0.11
+                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.28
+                thumpFreqHz = 66.0 - 22.0 * u
+            }
+            // "Dub" (slightly softer secondary thump: 0.25s .. 0.34s)
+            tSec in 0.25..0.34 -> {
+                val u = (tSec - 0.25) / 0.09
+                thumpEnv = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.20
+                thumpFreqHz = 74.0 - 22.0 * u
+            }
+        }
+
+        // Arterial fluid whoosh swells softly right behind lub and dub (makes rhythm clear on phone & JBL)
+        if (tSec in 0.03..0.24) {
+            val u = (tSec - 0.03) / 0.21
+            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.42
+        } else if (tSec in 0.27..0.44) {
+            val u = (tSec - 0.27) / 0.17
+            whooshBoost = 0.5 * (1.0 - cos(TWO_PI * u)) * 0.24
+        }
+
+        val thumpSample = if (thumpEnv > 0.0001) {
+            thumpPhase += TWO_PI * thumpFreqHz / sr
+            if (thumpPhase >= TWO_PI) thumpPhase -= TWO_PI
+            (sin(thumpPhase) * thumpEnv).toFloat()
+        } else {
+            thumpPhase = 0.0
+            0f
+        }
+
+        val breath = 1.0f + (sin(breathPhase) * 0.08).toFloat()
+        breathPhase += breathInc
+        if (breathPhase >= TWO_PI) breathPhase -= TWO_PI
+
+        val fluid = baseFluid * (1.0f + whooshBoost.toFloat() * 0.65f) * breath
+        val swoosh = arterialNoise * (0.16f + whooshBoost.toFloat() * 0.75f)
+        val combined = fluid + swoosh + thumpSample
+
+        return dcBlock.process(cocoonOutLp.process(combined)) * 0.86f
     }
 
     companion object {
