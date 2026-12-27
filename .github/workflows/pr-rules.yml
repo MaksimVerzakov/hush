@@ -4,7 +4,7 @@ name: PR Rules (Title & Screenshots)
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -38,30 +38,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Enforce Before/After Screenshots on UI PRs
+      - name: Enforce Before/After Screenshots on Visual UI PRs
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, '\n') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          UI_FILES=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- \
-            'app/src/main/kotlin/io/github/maksimverzakov/hush/ui/' \
-            'app/src/main/res/drawable/' \
-            'app/src/main/res/mipmap-anydpi-v26/' || true)
-          if [ -z "$UI_FILES" ]; then
-            echo "ℹ No UI files changed; Before/After screenshots not required."
-            exit 0
-          fi
-
-          echo "UI files changed:"
-          echo "$UI_FILES"
-          HAS_BEFORE=$(echo "$PR_BODY" | grep -Eic 'before' || true)
-          HAS_AFTER=$(echo "$PR_BODY" | grep -Eic 'after' || true)
-          IMG_COUNT=$(echo "$PR_BODY" | grep -Eoi '(blob/pr-assets/[^" )]+|<img[^>]+src=|!\[[^]]*\]\(https?://)' | wc -l | tr -d ' ')
-
-          if [ "$HAS_BEFORE" -eq 0 ] || [ "$HAS_AFTER" -eq 0 ] || [ "$IMG_COUNT" -lt 2 ]; then
-            echo "ERROR: UI PRs require Before/After screenshots hosted on the 'pr-assets' branch and embedded in the PR body." >&2
-            echo "Run: node scripts/upload-pr-screenshots.mjs <pr-number> before-main.png=... after-main.png=..." >&2
-            exit 1
-          fi
-          echo "✓ Found Before/After UI screenshots embedded in PR description ($IMG_COUNT image references)."
+          git fetch --no-tags --depth=1 origin pr-assets:refs/remotes/origin/pr-assets 2>/dev/null || true
+          node scripts/check-pr-screenshots.mjs

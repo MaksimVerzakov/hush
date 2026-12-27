@@ -26,20 +26,30 @@
   - A Conventional Commit PR title (`feat: ...`, `fix: ...`, `chore: ...`, `docs: ...`)
   - A concise summary, verification commands run, and Before/After screenshots for UI changes
 - **Merge only when every check on the latest commit is green.** Stacked PRs (a PR based on another PR's branch) should be merged from the bottom up.
-- **UI PRs require Before/After screenshots (enforced by CI in `.github/workflows/pr-rules.yml`):** Whenever a PR changes Android UI (`app/src/main/kotlin/io/github/maksimverzakov/hush/ui/**`, `app/src/main/res/drawable/**`, or `app/src/main/res/mipmap-anydpi-v26/**`):
-  1. Capture **Before (`main`)** and **After (branch)** phone-viewport PNGs via `adb exec-out screencap -p > /tmp/before.png` (or Compose preview rendering).
-  2. Upload them to the dedicated orphan `pr-assets` branch so `main` stays free of binary PR assets:
-     ```bash
-     node scripts/upload-pr-screenshots.mjs <pr-number> \
-       before-main.png=/tmp/before.png \
-       after-main.png=/tmp/after.png
-     ```
-  3. Embed a **Before / After** comparison table in the PR body using GitHub's `?raw=true` blob URLs:
-     ```markdown
-     | Screen | Before (`main`) | After (PR) |
-     | --- | :---: | :---: |
-     | Main | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/before-main.png?raw=true" width="260" /> | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/after-main.png?raw=true" width="260" /> |
-     ```
+- **Visual UI PRs require Before/After screenshots (enforced by CI in `.github/workflows/pr-rules.yml`):** Whenever a PR makes visual changes under `app/src/main/kotlin/io/github/maksimverzakov/hush/ui/` (excluding `HushViewModel.kt` and `HushUiState.kt`), `app/src/main/res/drawable/`, or `app/src/main/res/mipmap-anydpi-v26/`:
+  - If the change is **strictly non-visual** (e.g. haptics, TalkBack semantics, click/gesture handling), check `- [x] No visual changes` in the PR body (or add the `no-visual-change` label) instead of uploading identical screenshots.
+  - Otherwise:
+    1. Capture **Before (`main`)** and **After (branch)** PNGs **headlessly with identical viewport & dimensions** (no device required) using `android-cli preview render`:
+       ```bash
+       android-cli preview render \
+         --build-working-dir <dir>/app \
+         --fqn io.github.maksimverzakov.hush.ui.HushScreenKt.HushScreenPausedPreview \
+         --fqn io.github.maksimverzakov.hush.ui.HushScreenKt.HushScreenPlayingPreview \
+         --output <out-dir>
+       ```
+       *(Or capture both Before and After on the same connected Android device via `adb exec-out screencap -p`.)*
+    2. Upload matching `before-<name>.png` / `after-<name>.png` pairs to the dedicated orphan `pr-assets` branch so `main` stays free of binary PR assets:
+       ```bash
+       node scripts/upload-pr-screenshots.mjs <pr-number> \
+         before-paused.png=/path/to/before-paused.png \
+         after-paused.png=/path/to/after-paused.png
+       ```
+    3. Embed a **Before / After** comparison table in the PR body using GitHub's `?raw=true` blob URLs with **identical `width="260"`** attributes on every `<img>` tag (CI rejects missing/mismatched `width` attributes, mismatched source pixel dimensions, and byte-identical Before/After pairs):
+       ```markdown
+       | Screen | Before (`main`) | After (PR) |
+       | --- | :---: | :---: |
+       | Paused | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/before-paused.png?raw=true" width="260" /> | <img src="https://github.com/MaksimVerzakov/hush/blob/pr-assets/pr-<N>/after-paused.png?raw=true" width="260" /> |
+       ```
 
 ---
 
