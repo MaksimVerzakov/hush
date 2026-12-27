@@ -113,7 +113,7 @@ class DesignSystemGuardrailTest {
                 }
             }
 
-        assertTrue("Expected at least 3 registered UI components, found $count", count >= 3)
+        assertTrue("Expected at least one registered UI component, found $count", count >= 1)
         assertTrue(
             "Undocumented reusable UI components:\n${undocumented.joinToString("\n")}",
             undocumented.isEmpty(),

@@ -1,0 +1,121 @@
+package io.github.maksimverzakov.hush.ui.pixel
+
+import io.github.maksimverzakov.hush.model.SoundType
+import io.github.maksimverzakov.hush.ui.commitSteps
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PixelSceneTest {
+    private val icons = SoundType.entries.map(PixelArt::icon)
+
+    private fun Sprite.cells() = (0 until size).map { xs[it] to ys[it] }.toSet()
+
+    private fun PixelMorph.cells(progress: Float) = buildSet { forEachCell(progress) { x, y -> add(x to y) } }
+
+    @Test
+    fun everyIcon_fitsItsSquare() {
+        for (icon in icons) {
+            assertEquals(PixelGrid.ICON_SIZE, icon.width)
+            assertEquals(PixelGrid.ICON_SIZE, icon.height)
+        }
+    }
+
+    @Test
+    fun everyIconChange_startsAndEndsAsTheExactIcon() {
+        icons.indices.forEach { i ->
+            val next = icons[(i + 1) % icons.size]
+            val morph = PixelMorph.between(icons[i], next)
+            assertEquals(icons[i].cells(), morph.cells(0f))
+            assertEquals(next.cells(), morph.cells(1f))
+        }
+    }
+
+    @Test
+    fun everyIconChange_keepsInkAndMovesInSmallSteps() {
+        icons.indices.forEach { i ->
+            val next = icons[(i + 1) % icons.size]
+            val morph = PixelMorph.between(icons[i], next)
+            val least = minOf(icons[i].size, next.size) * 0.5
+            for (step in 0..20) assertTrue(morph.cells(step / 20f).size >= least)
+            for (cell in 0 until morph.count) for (step in 0 until 100) {
+                val a = morph.cellAt(cell, step / 100f)
+                val b = morph.cellAt(cell, (step + 1) / 100f)
+                assertTrue(kotlin.math.abs((a shr 16) - (b shr 16)) <= 2)
+            }
+        }
+    }
+
+    @Test
+    fun cheapestMatching_findsTheLowestTotal() {
+        val cost = arrayOf(
+            doubleArrayOf(4.0, 1.0, 3.0),
+            doubleArrayOf(2.0, 0.0, 5.0),
+            doubleArrayOf(3.0, 2.0, 2.0),
+        )
+        val match = PixelMorph.cheapestMatching(cost)
+        assertEquals(5.0, match.indices.sumOf { cost[it][match[it]] }, 0.0)
+    }
+
+    @Test
+    fun durations_keepTheirWidthWhileCounting() {
+        assertEquals(PixelArt.duration("29:59").width, PixelArt.duration("11:11").width)
+        assertTrue(PixelArt.duration("∞").size > 0)
+    }
+
+    @Test
+    fun layout_fitsPhonesLandscapeTabletsAndLargeText() {
+        val screens = listOf(
+            Triple(1080, 2400, 2.625f), Triple(1080, 1920, 3f), Triple(720, 1280, 2f),
+            Triple(2400, 1080, 2.625f), Triple(1600, 2560, 2f), Triple(2560, 1600, 2f),
+        )
+        for ((w, h, density) in screens) for (fontScale in listOf(1f, 2f)) {
+            val bar = (24 * density).toInt()
+            val grid = PixelGrid.create(w, h, density, fontScale, insetTopPx = bar, insetBottomPx = bar)
+            val drawn = listOf(grid.icon, grid.name, grid.timer, grid.timerPreview, grid.button)
+            for (area in drawn + grid.previous + grid.next + grid.visualToggle) {
+                assertTrue("$area on $w x $h at $fontScale", area.left >= 0 && area.left + area.width <= grid.cols)
+                assertTrue("$area on $w x $h at $fontScale", area.top >= 0 && area.top + area.height <= grid.rows)
+            }
+            for (i in drawn.indices) for (j in 0 until i) {
+                assertTrue("${drawn[i]} overlaps ${drawn[j]} on $w x $h", !overlap(drawn[i], drawn[j]))
+            }
+            for (touch in listOf(grid.previous, grid.next, grid.visualToggle, grid.button)) {
+                assertTrue(touch.width * grid.cellPx >= 48 * density)
+            }
+        }
+    }
+
+    private fun overlap(a: CellRect, b: CellRect) = a.left < b.left + b.width && b.left < a.left + a.width &&
+        a.top < b.top + b.height && b.top < a.top + a.height
+
+    @Test
+    fun field_swapsCellByCellBetweenSounds_andNeverDimsInk() {
+        val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
+        val size = grid.cols * grid.rows
+        val frame = FieldFrame(0, 1, ByteArray(size) { 1 }, ByteArray(size))
+        fun lit(progress: Float, density: Float = 1f): Int {
+            val scene = PixelScene(grid)
+            scene.drawField(frame, firstIndex = 0, progress = progress, density = density, ink = INK)
+            assertTrue(scene.argb.all { it == 0 || it == INK })
+            return scene.argb.count { it == INK }
+        }
+        assertTrue(lit(0f) > lit(0.5f) && lit(0.5f) > 0)
+        assertEquals(0, lit(1f))
+        assertTrue(lit(0f, density = 0.35f) < lit(0f) / 2)
+    }
+
+    @Test
+    fun drag_commitsOnDistanceOrFlick_butNotWhenPulledBack() {
+        assertEquals(1, commitSteps(60f, 0f, 52f))
+        assertEquals(-1, commitSteps(-60f, 0f, 52f))
+        assertEquals(1, commitSteps(20f, 900f, 52f))
+        assertEquals(0, commitSteps(20f, 0f, 52f))
+        assertEquals(0, commitSteps(70f, -900f, 52f))
+        assertEquals(0, commitSteps(8f, 2_000f, 52f))
+    }
+
+    private companion object {
+        const val INK = 0x69B8C9E2
+    }
+}

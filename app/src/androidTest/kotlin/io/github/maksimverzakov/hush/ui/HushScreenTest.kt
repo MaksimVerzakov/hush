@@ -35,8 +35,8 @@ class HushScreenTest {
 
         composeRule.onNodeWithText("Hush").assertDoesNotExist()
         composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithText("Pink").assertIsDisplayed()
-        composeRule.onNodeWithText("Plane").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
         composeRule.onNodeWithText("∞").assertIsDisplayed()
         composeRule.onNodeWithText("30:00").assertIsDisplayed()
     }
@@ -51,7 +51,7 @@ class HushScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Pink").performClick()
+        composeRule.onNodeWithContentDescription("Next sound: Pink").performClick()
         composeRule.onNodeWithText("Pink").assertIsSelected()
         composeRule.onNodeWithContentDescription("Play Pink").performClick()
         composeRule.onNodeWithContentDescription("Pause Pink").assertIsDisplayed()
