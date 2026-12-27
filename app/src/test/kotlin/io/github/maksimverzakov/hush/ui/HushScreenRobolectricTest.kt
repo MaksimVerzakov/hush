@@ -140,6 +140,12 @@ class HushScreenRobolectricTest {
         // Deliberately tapping the faded next timer option advances to 1:00:00
         composeRule.onNodeWithContentDescription("Set sleep timer to 1:00:00").performClick()
         composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
+
+        // Final 60s fade-out state renders cleanly in place
+        composeRule.onNodeWithContentDescription("Play White").performClick()
+        controller.emitRemaining(45L)
+        composeRule.onNodeWithText("00:45").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Sleep timer: 00:45").assertIsDisplayed()
     }
 
     private class FakeController : PlaybackController {

@@ -52,6 +52,7 @@ fun SleepTimerDisplay(
     isPlaying: Boolean,
     onSelectTimer: (SleepTimerOption) -> Unit,
     modifier: Modifier = Modifier,
+    isFadingOut: Boolean = false,
 ) {
     val options = SleepTimerOption.entries
     val count = options.size
@@ -73,12 +74,12 @@ fun SleepTimerDisplay(
     }
 
     val activeColor by animateColorAsState(
-        targetValue = if (isCountingDown) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+        targetValue = when {
+            isCountingDown && isFadingOut -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            isCountingDown -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(durationMillis = 240),
+        animationSpec = tween(durationMillis = 300),
         label = "timerDisplayColor",
     )
 
@@ -145,7 +146,7 @@ fun SleepTimerDisplay(
                             onSelectTimer(nextOption)
                         },
                     )
-                    .padding(top = 4.dp, start = 24.dp, end = 24.dp),
+                    .padding(top = 6.dp, start = 24.dp, end = 24.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Text(
@@ -155,7 +156,7 @@ fun SleepTimerDisplay(
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.alpha(0.32f),
+                    modifier = Modifier.alpha(0.48f),
                 )
             }
         }
