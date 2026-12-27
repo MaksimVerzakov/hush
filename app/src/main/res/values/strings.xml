@@ -6,9 +6,15 @@
     <string name="sound_white_noise">White noise</string>
     <string name="sound_brown_noise">Brown noise</string>
     <string name="sound_fan">Fan</string>
-    <string name="sound_aircraft_cabin">Aircraft cabin</string>
     <string name="sound_rain">Rain</string>
     <string name="sound_womb">Womb</string>
+
+    <!-- Short labels for top segmented control -->
+    <string name="sound_short_white">White</string>
+    <string name="sound_short_brown">Brown</string>
+    <string name="sound_short_fan">Fan</string>
+    <string name="sound_short_rain">Rain</string>
+    <string name="sound_short_womb">Womb</string>
 
     <!-- Playback status -->
     <string name="status_playing">Playing</string>
@@ -22,6 +28,7 @@
     <!-- Sleep timer -->
     <string name="timer_title">Sleep timer</string>
     <string name="timer_fade_note">Fades out gently over the last minute</string>
+    <string name="timer_endless_note">Plays until you stop</string>
     <string name="timer_endless">Endless</string>
     <string name="timer_30m">30 min</string>
     <string name="timer_1h">1 hour</string>

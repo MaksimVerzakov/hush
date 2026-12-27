@@ -2,13 +2,10 @@ package io.github.maksimverzakov.hush.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import io.github.maksimverzakov.hush.audio.service.PlaybackController
 import io.github.maksimverzakov.hush.audio.service.PlaybackSnapshot
 import io.github.maksimverzakov.hush.model.SleepTimerOption
@@ -25,8 +22,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * JVM Compose UI tests (via Robolectric) verifying the full single-screen Hush experience
- * without requiring an Android emulator.
+ * JVM Compose UI tests (via Robolectric) verifying the redesigned Hush screen:
+ * top 5-sound segmented buttons, inline scrollable timer wheel, bottom-half play button,
+ * and baby-volume safety reminder.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -36,7 +34,7 @@ class HushScreenRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun displaysAllSixSoundsTimerAndBabyVolumeReminder() {
+    fun displaysFiveSoundsSegmentedBarTimerWheelAndBabyVolumeReminder() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -46,17 +44,19 @@ class HushScreenRobolectricTest {
         }
 
         composeRule.onNodeWithText("Hush").assertIsDisplayed()
-        composeRule.onNodeWithText("Brown noise").assertIsDisplayed()
-        composeRule.onNodeWithText("Fan").assertIsDisplayed()
-        composeRule.onNodeWithText("Aircraft cabin").assertIsDisplayed()
-        composeRule.onNodeWithText("Rain").assertIsDisplayed()
-        composeRule.onNodeWithText("Womb").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("White noise").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Brown noise").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Fan").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Rain").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Womb").assertIsDisplayed()
+        composeRule.onNodeWithText("Sleep timer").assertIsDisplayed()
         composeRule.onNodeWithText("Endless").assertIsDisplayed()
+        composeRule.onNodeWithText("30 min").assertIsDisplayed()
         composeRule.onNodeWithText("Keep volume low near a baby").assertIsDisplayed()
     }
 
     @Test
-    fun selectingSoundPlayPauseTimerSheetAndThemeToggleWorkEndToEnd() {
+    fun selectingSoundTimerWheelPlayPauseAndThemeToggleWorkEndToEnd() {
         val viewModel = HushViewModel(FakeController())
 
         composeRule.setContent {
@@ -65,20 +65,17 @@ class HushScreenRobolectricTest {
             }
         }
 
-        // Single-select sound + Play/Pause toggle
-        composeRule.onNode(hasText("Rain") and isSelectable()).performScrollTo().performClick()
-        composeRule.onNode(hasText("Rain") and isSelectable()).assertIsSelected()
-        composeRule.onNodeWithContentDescription("Play Rain").performScrollTo().performClick()
+        // Switch sound via top Material 3 segmented button
+        composeRule.onNodeWithContentDescription("Rain").performClick()
+        composeRule.onNodeWithContentDescription("Rain").assertIsSelected()
+
+        // Start playback via bottom-half Play/Pause button
+        composeRule.onNodeWithContentDescription("Play Rain").performClick()
         composeRule.onNodeWithContentDescription("Pause Rain").assertIsDisplayed()
 
-        // Open Sleep timer bottom sheet and verify fade-out note & timer choices
-        composeRule.onNodeWithText("Endless").performScrollTo().performClick()
-        composeRule.onNodeWithText("Sleep timer").assertIsDisplayed()
-        composeRule.onNodeWithText("Fades out gently over the last minute").assertIsDisplayed()
-        composeRule.onNodeWithText("2 hours").performClick()
-
-        // Sheet dismisses and pill shows remaining time while playing
-        composeRule.onNodeWithText("2:00:00 left").assertIsDisplayed()
+        // Select 30 min on the inline scrollable timer wheel
+        composeRule.onNodeWithText("30 min").performClick()
+        composeRule.onNodeWithText("30:00 left").assertIsDisplayed()
 
         // Theme toggle cycles Dark -> Light
         composeRule.onNodeWithContentDescription("Switch appearance (current: Dark theme)").performClick()

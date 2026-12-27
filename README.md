@@ -4,11 +4,10 @@ A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpac
 
 ## Features (Version 1)
 
-- **6 procedurally generated sounds** (zero recordings, zero loop gaps, zero sound licenses):
+- **5 procedurally generated sounds** (zero recordings, zero loop gaps, zero sound licenses):
   - White noise
   - Brown noise
   - Fan
-  - Aircraft cabin
   - Rain
   - Womb
 - **Single-sound playback** — calm, distraction-free dark-first Material 3 bedside UI (with optional light & system themes).

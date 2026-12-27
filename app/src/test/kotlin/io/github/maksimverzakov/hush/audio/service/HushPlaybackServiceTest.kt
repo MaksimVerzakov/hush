@@ -58,11 +58,11 @@ class HushPlaybackServiceTest {
         assertEquals(SoundType.WHITE_NOISE, prefs.loadSound())
         assertEquals(ThemeMode.DARK, prefs.loadThemeMode())
 
-        prefs.saveSound(SoundType.AIRCRAFT_CABIN)
+        prefs.saveSound(SoundType.WOMB)
         prefs.saveThemeMode(ThemeMode.LIGHT)
 
         val reloaded = HushPreferences(context)
-        assertEquals(SoundType.AIRCRAFT_CABIN, reloaded.loadSound())
+        assertEquals(SoundType.WOMB, reloaded.loadSound())
         assertEquals(ThemeMode.LIGHT, reloaded.loadThemeMode())
     }
 

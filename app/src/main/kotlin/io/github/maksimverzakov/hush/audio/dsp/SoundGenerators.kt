@@ -19,7 +19,6 @@ object SoundGeneratorFactory {
         SoundType.WHITE_NOISE -> WhiteNoiseGenerator(sampleRate, seed)
         SoundType.BROWN_NOISE -> BrownNoiseGenerator(sampleRate, seed)
         SoundType.FAN -> FanGenerator(sampleRate, seed)
-        SoundType.AIRCRAFT_CABIN -> AircraftCabinGenerator(sampleRate, seed)
         SoundType.RAIN -> RainGenerator(sampleRate, seed)
         SoundType.WOMB -> WombGenerator(sampleRate, seed)
     }
@@ -91,41 +90,6 @@ class FanGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
         if (lfoPhase >= TWO_PI) lfoPhase -= TWO_PI
 
         return dcBlock.process((airflow + hum) * lfo) * 0.78f
-    }
-
-    companion object {
-        private const val TWO_PI = 2.0 * PI
-    }
-}
-
-/**
- * Cruising aircraft cabin ambience: deep turbine/fuselage rumble + gentle cabin warmth
- * + quiet overhead air-vent sheen with very slow atmospheric drift.
- */
-class AircraftCabinGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
-    private val rng = FastRandom(seed)
-    private val pink = PinkNoiseFilter()
-    private val rumbleFilter = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 230f, q = 0.85f)
-    private val cabinResonance = BiquadFilter(sampleRate).configureBandPass(centerHz = 105f, q = 1.6f)
-    private val airVentFilter = BiquadFilter(sampleRate).configureBandPass(centerHz = 1_550f, q = 0.9f)
-    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 26f)
-
-    private val lfoInc = 2.0 * PI * 0.085 / sampleRate.toDouble()
-    private var lfoPhase = 0.0
-
-    override fun nextSample(): Float {
-        val white = rng.nextBipolarFloat()
-        val pinkSample = pink.process(white)
-
-        val rumble = rumbleFilter.process(pinkSample) * 1.05f
-        val resonance = cabinResonance.process(pinkSample) * 0.38f
-        val vent = airVentFilter.process(white) * 0.045f
-        val drift = 1.0f + (sin(lfoPhase) * 0.04).toFloat()
-
-        lfoPhase += lfoInc
-        if (lfoPhase >= TWO_PI) lfoPhase -= TWO_PI
-
-        return dcBlock.process((rumble + resonance + vent) * drift) * 0.76f
     }
 
     companion object {

@@ -64,8 +64,6 @@ class MainActivity : ComponentActivity() {
                         requestNotificationPermissionIfNeeded()
                         viewModel.togglePlayback()
                     },
-                    onOpenTimerSheet = viewModel::openTimerSheet,
-                    onDismissTimerSheet = viewModel::dismissTimerSheet,
                     onSelectTimer = viewModel::selectTimer,
                     onCycleThemeMode = viewModel::cycleThemeMode,
                 )
