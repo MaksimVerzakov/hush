@@ -11,7 +11,7 @@
 Hush is a **clean, minimalistic, dark-first Material 3** sleep sound app designed for calm bedside use in a dark room:
 - **Bedside Low-Glare Dark Palette (Default):** Deep velvety midnight slate (`#0E1116`) instead of harsh pure-black/pure-white contrast, paired with subtle tonal surface elevation (`#141820` → `#1A1F29` → `#222936`), soft off-white ink (`#E3E7EE`) to minimize dark-room halation, and a desaturated moonlit blue-slate accent (`#B8C9E2`).
 - **Optional Warm Light & System Modes:** A quiet top-bar icon toggles between `Dark` (default), `Light` (warm alabaster `#F7F6F2` + muted slate blue `#3B516E`), and `System`.
-- **Single-Screen Simplicity:** Everything needed at bedtime sits on one uncluttered screen — a top Material 3 segmented bar for the 5 sounds, the active sound title and inline snap-scrolling sleep-timer wheel in the middle, the tactile Play/Pause button in the bottom half for one-handed bedside reach, and a quiet baby-volume safety reminder at the bottom.
+- **Single-Screen Simplicity:** Everything needed at bedtime sits on one uncluttered screen — a top Material 3 icon-only segmented bar for the 5 sounds, a borderless two-line sentence readout (`Brown noise` / `30 minutes`) that becomes the live countdown (`29:59`) when playing, global 2D swipe support (left/right for sounds, up/down for timer duration), the tactile Play/Pause button in the bottom half, and a quiet baby-volume safety reminder at the bottom.
 - **Tactile Material 3 Geometry & Subtle Motion:** Material 3 `SingleChoiceSegmentedButtonRow` at the top, a centered `16dp`-rounded tonal highlight band for the scrollable timer wheel, an expressive Play/Pause button that morphs from a circle (`48dp` radius) to a soft squircle (`28dp` radius) while playing, and an ultra-dim breathing halo (`max 16%` opacity) that never lights up a dark bedroom.
 
 ---
@@ -79,7 +79,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `headlineMedium` | Regular (400) | `28sp` | `36sp` | `-0.25sp` | Active sound hero title (`Brown noise`) |
+| `headlineMedium` | Regular (400) | `32sp` | `40sp` | `-0.3sp` | Active sound hero title (`Brown noise`) |
+| `headlineSmall` | Regular (400) | `22sp` | `30sp` | `0sp` | Borderless sleep timer & live tabular countdown (`30 minutes` → `29:59`) |
 | `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Top bar wordmark (`Hush`), bottom sheet title |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Sound grid tile labels |
 | `bodyMedium` | Regular (400) | `14sp` | `20sp` | `0.2sp` | Sleep timer fade-out subtitle |
@@ -111,8 +112,8 @@ Every reusable component in `app/src/main/kotlin/io/github/maksimverzakov/hush/u
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `SoundSegmentedBar` | Top Material 3 icon-only `SingleChoiceSegmentedButtonRow` with 5 single-select sound icons (`White noise`, `Brown noise`, `Fan`, `Rain`, `Womb`); full active sound title slides directionally below and supports horizontal swipe switching |
-| `SleepTimerWheel` | Inline 3-row vertical snap-scrolling wheel (`Endless`, `30 min`, `1 hour`, `2 hours`, `4 hours`, `8 hours`) over a centered tonal Material 3 highlight band, with tabular countdown / fade-out status underneath |
+| `SoundSegmentedBar` | Top Material 3 icon-only `SingleChoiceSegmentedButtonRow` with 5 single-select sound icons (`White noise`, `Brown noise`, `Fan`, `Rain`, `Womb`); full active sound title slides full-width directionally below and supports global horizontal swipe switching |
+| `SleepTimerDisplay` | Borderless, background-free timer readout paired beneath the sound title so the two lines read like a natural sentence (`Brown noise` / `30 minutes`), seamlessly transforming into the live tabular countdown (`29:59`) on Play and responding to global vertical swipe up/down or tap |
 | `PlayPauseButton` | `96dp` primary Material 3 surface button in the bottom half of the screen, morphing between circle (paused, `surfaceContainerHigh`) and `28dp` rounded squircle (playing, `primary`) with a subtle low-luminance breathing halo while playing |
 
 ---

@@ -1,12 +1,15 @@
 package io.github.maksimverzakov.hush.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,9 +52,10 @@ import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.model.ThemeMode
 import io.github.maksimverzakov.hush.ui.components.PlayPauseButton
-import io.github.maksimverzakov.hush.ui.components.SleepTimerWheel
+import io.github.maksimverzakov.hush.ui.components.SleepTimerDisplay
 import io.github.maksimverzakov.hush.ui.components.SoundSegmentedBar
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
+import kotlin.math.abs
 
 @Composable
 fun HushRoute(
@@ -80,9 +85,11 @@ fun HushScreen(
 ) {
     val selectedSoundLabel = stringResource(uiState.selectedSound.labelRes)
     val currentSound by rememberUpdatedState(uiState.selectedSound)
+    val currentTimer by rememberUpdatedState(uiState.selectedTimer)
     val currentOnSelectSound by rememberUpdatedState(onSelectSound)
+    val currentOnSelectTimer by rememberUpdatedState(onSelectTimer)
     val haptic = LocalHapticFeedback.current
-    val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val swipeThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -98,11 +105,62 @@ fun HushScreen(
             BabyVolumeReminderBar()
         },
     ) { innerPadding ->
+        // Global 2D swipe surface:
+        // - Horizontal swipe (left/right) switches sounds
+        // - Vertical swipe (up/down) adjusts timer duration
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp)
+                .testTag("hush_gesture_surface")
+                .pointerInput(swipeThresholdPx) {
+                    var totalX = 0f
+                    var totalY = 0f
+                    detectDragGestures(
+                        onDragStart = {
+                            totalX = 0f
+                            totalY = 0f
+                        },
+                        onDragCancel = {
+                            totalX = 0f
+                            totalY = 0f
+                        },
+                        onDrag = { _, dragAmount ->
+                            totalX += dragAmount.x
+                            totalY += dragAmount.y
+                        },
+                        onDragEnd = {
+                            if (abs(totalX) >= abs(totalY)) {
+                                val sounds = SoundType.entries
+                                val index = sounds.indexOf(currentSound)
+                                val nextIndex = when {
+                                    totalX <= -swipeThresholdPx && index < sounds.lastIndex -> index + 1
+                                    totalX >= swipeThresholdPx && index > 0 -> index - 1
+                                    else -> index
+                                }
+                                if (nextIndex != index) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectSound(sounds[nextIndex])
+                                }
+                            } else {
+                                val timers = SleepTimerOption.entries
+                                val index = timers.indexOf(currentTimer)
+                                val nextIndex = when {
+                                    totalY <= -swipeThresholdPx && index < timers.lastIndex -> index + 1
+                                    totalY >= swipeThresholdPx && index > 0 -> index - 1
+                                    else -> index
+                                }
+                                if (nextIndex != index) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectTimer(timers[nextIndex])
+                                }
+                            }
+                            totalX = 0f
+                            totalY = 0f
+                        },
+                    )
+                },
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -113,43 +171,17 @@ fun HushScreen(
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Top: Material 3 single-choice segmented buttons for the 5 sounds
+                // Top: Material 3 icon-only segmented buttons for the 5 sounds
                 SoundSegmentedBar(
                     selectedSound = uiState.selectedSound,
                     onSelectSound = onSelectSound,
                 )
 
-                // Middle: Active sound title + inline snap-scrolling timer wheel
-                // Supports horizontal swipe left/right to switch sounds without competing with vertical timer scroll
+                // Middle: Two-line sentence readout ("Brown noise" / "30 minutes" -> "29:59")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1.1f)
-                        .testTag("sound_swipe_area")
-                        .pointerInput(swipeThresholdPx) {
-                            var totalDrag = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { totalDrag = 0f },
-                                onDragCancel = { totalDrag = 0f },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    totalDrag += dragAmount
-                                },
-                                onDragEnd = {
-                                    val sounds = SoundType.entries
-                                    val index = sounds.indexOf(currentSound)
-                                    val nextIndex = when {
-                                        totalDrag <= -swipeThresholdPx && index < sounds.lastIndex -> index + 1
-                                        totalDrag >= swipeThresholdPx && index > 0 -> index - 1
-                                        else -> index
-                                    }
-                                    if (nextIndex != index) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        currentOnSelectSound(sounds[nextIndex])
-                                    }
-                                    totalDrag = 0f
-                                },
-                            )
-                        },
+                        .weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -157,26 +189,34 @@ fun HushScreen(
                         targetState = uiState.selectedSound,
                         transitionSpec = {
                             val forward = targetState.ordinal > initialState.ordinal
-                            val enter = slideInHorizontally { width -> if (forward) width / 4 else -width / 4 } + fadeIn()
-                            val exit = slideOutHorizontally { width -> if (forward) -width / 4 else width / 4 } + fadeOut()
-                            enter togetherWith exit
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> if (forward) fullWidth / 2 else -fullWidth / 2 } +
+                                fadeIn(animationSpec = tween(durationMillis = 220))
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> if (forward) -fullWidth / 2 else fullWidth / 2 } +
+                                fadeOut(animationSpec = tween(durationMillis = 180))
+                            (enter togetherWith exit).using(SizeTransform(clip = false))
                         },
+                        modifier = Modifier.fillMaxWidth(),
                         label = "selectedSoundTitle",
                     ) { sound ->
                         Text(
                             text = stringResource(sound.labelRes),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    SleepTimerWheel(
+                    SleepTimerDisplay(
                         selectedTimer = uiState.selectedTimer,
                         remainingSeconds = uiState.remainingSeconds,
                         isPlaying = uiState.isPlaying,
-                        isFadingOut = uiState.isFadingOut,
                         onSelectTimer = onSelectTimer,
                     )
                 }
@@ -185,7 +225,7 @@ fun HushScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.85f),
+                        .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     PlayPauseButton(
@@ -270,7 +310,7 @@ private fun HushScreenDarkPausedPreview() {
             uiState = HushUiState(
                 selectedSound = SoundType.BROWN_NOISE,
                 isPlaying = false,
-                selectedTimer = SleepTimerOption.ENDLESS,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
             ),
             onSelectSound = {},
             onTogglePlayback = {},
@@ -280,7 +320,7 @@ private fun HushScreenDarkPausedPreview() {
     }
 }
 
-@Preview(name = "Dark - Playing with Timer", showSystemUi = true)
+@Preview(name = "Dark - Playing with Countdown", showSystemUi = true)
 @Composable
 private fun HushScreenDarkPlayingPreview() {
     HushTheme(themeMode = ThemeMode.DARK) {
@@ -288,8 +328,8 @@ private fun HushScreenDarkPlayingPreview() {
             uiState = HushUiState(
                 selectedSound = SoundType.WOMB,
                 isPlaying = true,
-                selectedTimer = SleepTimerOption.TWO_HOURS,
-                remainingSeconds = 5_842L,
+                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
+                remainingSeconds = 1_799L,
             ),
             onSelectSound = {},
             onTogglePlayback = {},
@@ -307,8 +347,8 @@ private fun HushScreenLightPreview() {
             uiState = HushUiState(
                 selectedSound = SoundType.RAIN,
                 isPlaying = true,
-                selectedTimer = SleepTimerOption.THIRTY_MINUTES,
-                remainingSeconds = 1_415L,
+                selectedTimer = SleepTimerOption.TWO_HOURS,
+                remainingSeconds = 5_842L,
                 themeMode = ThemeMode.LIGHT,
             ),
             onSelectSound = {},

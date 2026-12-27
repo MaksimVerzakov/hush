@@ -35,8 +35,8 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
     │   ├── Type.kt                     # Material 3 typography scale
     │   └── Theme.kt                    # HushTheme (defaults to ThemeMode.DARK)
     ├── components/
-    │   ├── SoundSegmentedBar.kt        # Top M3 SingleChoiceSegmentedButtonRow for the 5 sounds
-    │   ├── SleepTimerWheel.kt          # Inline vertical snap-scrolling sleep timer wheel + countdown
+    │   ├── SoundSegmentedBar.kt        # Top M3 icon-only SingleChoiceSegmentedButtonRow for the 5 sounds
+    │   ├── SleepTimerDisplay.kt        # Borderless sentence-style timer readout & live countdown
     │   └── PlayPauseButton.kt          # Bottom-half morphing M3 circle/squircle play button + dim breathing halo
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
