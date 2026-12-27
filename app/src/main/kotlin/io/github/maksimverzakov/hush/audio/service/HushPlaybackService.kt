@@ -1,5 +1,6 @@
 package io.github.maksimverzakov.hush.audio.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,6 +76,7 @@ class HushPlaybackService : Service() {
     private var resumeOnAudioFocusGain: Boolean = false
     private var noisyReceiverRegistered: Boolean = false
     private var isInForeground: Boolean = false
+    private var hasPublishedNotification: Boolean = false
 
     private val audioThreadRunning = AtomicBoolean(false)
     @Volatile
@@ -174,6 +176,7 @@ class HushPlaybackService : Service() {
 
         createNotificationChannel()
         initMediaSession()
+        updateMediaSessionState()
         PlaybackRepository.isServiceActive = true
         publishStateOnly()
     }
@@ -181,10 +184,27 @@ class HushPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == Intent.ACTION_MEDIA_BUTTON) {
             // MediaButtonReceiver starts this service via startForegroundService on API 26+
-            if (!isInForeground) {
+            val hadNotification = hasPublishedNotification
+            val promotedForMediaButton = !isInForeground
+            if (promotedForMediaButton) {
                 promoteToForeground()
             }
             MediaButtonReceiver.handleIntent(mediaSession, intent)
+            if (promotedForMediaButton) {
+                // MediaSessionCompat dispatches button callbacks asynchronously on mainLooper;
+                // verify after callback dispatch that a cold-start PAUSE/unhandled key doesn't
+                // leave the service trapped in foreground.
+                mainHandler.post {
+                    if (!isPlaying && isInForeground) {
+                        if (!hadNotification) {
+                            exitForeground(removeNotification = true)
+                            stopSelf()
+                        } else {
+                            exitForeground(removeNotification = false)
+                        }
+                    }
+                }
+            }
             return START_NOT_STICKY
         }
 
@@ -263,10 +283,7 @@ class HushPlaybackService : Service() {
             timerEngine.onPlaybackPaused()
             preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
         }
-        unregisterNoisyReceiver()
-        stopAudioThread(immediateSilence = true)
-        abandonAudioFocus()
-        releaseWakeLock()
+        releasePlaybackResources(stopThread = true, immediateSilence = true, abandonFocus = true)
         mediaSession.isActive = false
         mediaSession.release()
         PlaybackRepository.isServiceActive = false
@@ -323,10 +340,7 @@ class HushPlaybackService : Service() {
 
         if (requestFocus && !hasAudioFocus && !requestAudioFocus()) {
             // Audio focus denied (e.g. active phone call); stay paused cleanly without lying about state
-            if (isInForeground) {
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-                isInForeground = false
-            }
+            exitForeground(removeNotification = false)
             publishStateAndNotification()
             return
         }
@@ -353,21 +367,15 @@ class HushPlaybackService : Service() {
     private fun pausePlayback(immediateSilence: Boolean, keepAudioFocus: Boolean = false) {
         if (!isPlaying) return
         isPlaying = false
-        mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onPlaybackPaused()
         preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
-        unregisterNoisyReceiver()
-        stopAudioThread(immediateSilence = immediateSilence)
-        if (!keepAudioFocus) {
-            abandonAudioFocus()
-        }
-        releaseWakeLock()
-
+        releasePlaybackResources(
+            stopThread = true,
+            immediateSilence = immediateSilence,
+            abandonFocus = !keepAudioFocus,
+        )
         // Keep lock-screen notification visible (swipeable) so user can tap Play to resume
-        if (isInForeground) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-            isInForeground = false
-        }
+        exitForeground(removeNotification = false)
         publishStateAndNotification()
     }
 
@@ -375,19 +383,14 @@ class HushPlaybackService : Service() {
         if (!isPlaying) return
         resumeOnAudioFocusGain = false
         isPlaying = false
-        mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onPlaybackPaused()
         preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
-        unregisterNoisyReceiver()
-        audioThreadRunning.set(false)
-        audioThread = null
-        abandonAudioFocus()
-        releaseWakeLock()
-
-        if (isInForeground) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-            isInForeground = false
-        }
+        releasePlaybackResources(
+            stopThread = false,
+            immediateSilence = true,
+            abandonFocus = true,
+        )
+        exitForeground(removeNotification = false)
         publishStateAndNotification()
     }
 
@@ -395,18 +398,15 @@ class HushPlaybackService : Service() {
         if (!isPlaying) return
         resumeOnAudioFocusGain = false
         isPlaying = false
-        mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onTimerExpired()
         preferences.savePausedRemainingMs(null)
-        unregisterNoisyReceiver()
-        stopAudioThread(immediateSilence = true)
-        abandonAudioFocus()
-        releaseWakeLock()
-
-        if (isInForeground) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            isInForeground = false
-        }
+        releasePlaybackResources(
+            stopThread = true,
+            immediateSilence = true,
+            abandonFocus = true,
+        )
+        exitForeground(removeNotification = true)
+        hasPublishedNotification = false
         mediaSession.isActive = false
         publishStateOnly()
         stopSelf()
@@ -415,22 +415,49 @@ class HushPlaybackService : Service() {
     private fun stopPlaybackAndService() {
         resumeOnAudioFocusGain = false
         isPlaying = false
-        mainHandler.removeCallbacks(timerUiTickRunnable)
         timerEngine.onPlaybackPaused()
         preferences.savePausedRemainingMs(timerEngine.currentRemainingMs())
-        unregisterNoisyReceiver()
-        stopAudioThread(immediateSilence = true)
-        abandonAudioFocus()
-        releaseWakeLock()
-
-        if (isInForeground) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            isInForeground = false
-        }
+        releasePlaybackResources(
+            stopThread = true,
+            immediateSilence = true,
+            abandonFocus = true,
+        )
+        exitForeground(removeNotification = true)
+        hasPublishedNotification = false
         notificationManager.cancel(NOTIFICATION_ID)
         mediaSession.isActive = false
         publishStateOnly()
         stopSelf()
+    }
+
+    private fun releasePlaybackResources(
+        stopThread: Boolean,
+        immediateSilence: Boolean,
+        abandonFocus: Boolean,
+    ) {
+        mainHandler.removeCallbacks(timerUiTickRunnable)
+        unregisterNoisyReceiver()
+        if (stopThread) {
+            stopAudioThread(immediateSilence = immediateSilence)
+        } else {
+            audioThreadRunning.set(false)
+            audioThread = null
+        }
+        if (abandonFocus) {
+            abandonAudioFocus()
+        }
+        releaseWakeLock()
+    }
+
+    private fun exitForeground(removeNotification: Boolean) {
+        if (!isInForeground) return
+        val flags = if (removeNotification) {
+            ServiceCompat.STOP_FOREGROUND_REMOVE
+        } else {
+            ServiceCompat.STOP_FOREGROUND_DETACH
+        }
+        ServiceCompat.stopForeground(this, flags)
+        isInForeground = false
     }
 
     private fun startAudioThread() {
@@ -575,11 +602,16 @@ class HushPlaybackService : Service() {
 
     private fun promoteToForeground() {
         val notification = buildNotification()
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
             notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            serviceType,
         )
         isInForeground = true
     }
@@ -589,9 +621,13 @@ class HushPlaybackService : Service() {
         updateMediaSessionAndNotification()
     }
 
+    // SECURITY.md §2: Android 13+ exempts MediaStyle notifications tied to an active MediaSession
+    // from POST_NOTIFICATIONS; Hush intentionally declares zero runtime permissions.
+    @SuppressLint("NotificationPermission")
     private fun updateMediaSessionAndNotification() {
         updateMediaSessionState()
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
+        hasPublishedNotification = true
     }
 
     private fun publishStateOnly() {
@@ -746,7 +782,7 @@ class HushPlaybackService : Service() {
 
     private fun createServicePendingIntent(action: String, requestCode: Int): PendingIntent {
         val intent = Intent(this, HushPlaybackService::class.java).setAction(action)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && action == ACTION_PLAY) {
+        return if (action == ACTION_PLAY) {
             PendingIntent.getForegroundService(
                 this,
                 requestCode,
@@ -805,6 +841,9 @@ class HushPlaybackService : Service() {
         noisyReceiverRegistered = false
     }
 
+    // Endless overnight playback requires holding the partial wake lock strictly while active;
+    // every exit path releases it via releasePlaybackResources().
+    @SuppressLint("WakelockTimeout")
     private fun acquireWakeLock() {
         val lock = wakeLock ?: return
         if (!lock.isHeld) {
