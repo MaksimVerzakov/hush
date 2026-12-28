@@ -8,6 +8,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PixelFieldTest {
+    @Test
+    fun road_isAlwaysCenteredUnderTheCar_andWindsAhead() {
+        val grid = PixelGrid.create(1080, 2424, 2.625f, 1f, insetTopPx = 130, insetBottomPx = 63)
+        val space = FieldSpace(grid.cols, grid.rows, grid.main.centerX, grid.main.centerY, grid.main.width / 2)
+        val cells = ByteArray(grid.cols * grid.rows)
+        // The middle between the innermost road edges, where both are drawn in this row.
+        fun middle(y: Int): Double? {
+            val row = (0 until grid.cols).filter { cells[y * grid.cols + it].toInt() == 1 && it != grid.main.centerX }
+            val left = row.lastOrNull { it < grid.main.centerX - 5 } ?: return null
+            val right = row.firstOrNull { it > grid.main.centerX + 5 } ?: return null
+            return (left + right) / 2.0
+        }
+        val wheels = grid.icon.top + 20
+        var furthest = 0.0
+        var seen = 0
+        for (step in 0 until 60) {
+            PixelField.fill(SoundType.CAR, cells, space, 40 + step * 0.7, Emission.Always)
+            middle(wheels)?.let {
+                seen++
+                assertEquals("at step $step", grid.main.centerX.toDouble(), it, 1.0)
+            }
+            val ahead = (0 until grid.cols).filter { cells[(wheels - 58) * grid.cols + it].toInt() == 1 }
+            if (ahead.isNotEmpty()) furthest = maxOf(furthest, kotlin.math.abs(ahead.average() - grid.main.centerX))
+        }
+        assertTrue("the edges are hardly ever drawn beside the wheels", seen > 10)
+        assertTrue("the road hardly winds: $furthest", furthest > 6)
+    }
+
     private val width = 103
     private val height = 223
 

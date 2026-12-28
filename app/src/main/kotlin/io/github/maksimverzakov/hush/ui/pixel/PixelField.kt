@@ -108,6 +108,14 @@ object PixelField {
     private const val DUB_DELAY_SEC = 0.25
     private const val RING_SPEED = 26.0
 
+    /** How fast the road comes closer, and how often and how far it winds. */
+    private const val CAR_SPEED = 0.6
+    private const val ROAD_WINDING = 0.8
+    private const val ROAD_SWING = 20.0
+    private const val POST_SPACING = 1.3
+    private const val POSTS = 6
+    private const val POST_SIGHT = 6.0
+
     /** How fast steady pictures spread out from their origin when a sound starts or stops. */
     private const val SPREAD_SPEED = 60.0
 
@@ -269,27 +277,55 @@ object PixelField {
         }
     }
 
-    /** A night road: lane marks, edges and roadside posts come from one point just above the main circle. */
+    /**
+     * A winding night road, seen from behind the car icon. The view turns with the car, so the road is
+     * always straight and centered under it, and bends more the further it is from the car.
+     *
+     * Distances are measured from the viewer: 1 is where the car's wheels are, the horizon is far beyond.
+     */
     private fun car(g: Cells, t: Double) {
-        val cx = g.centerX + g.w * 0.03 * sin(t * 0.5)
-        val cy = max(4, g.centerY - g.radius - 3).toDouble()
+        val unit = g.radius / 38.0
+        val cx = g.centerX.toDouble()
+        val wheels = g.centerY - (g.radius - 27).coerceAtLeast(-6)
+        val drop = min(2.0 * g.radius, wheels - 4.0)
+        val horizon = wheels - drop
+        val travelled = t * CAR_SPEED
+
+        /** How far to the side the road is at [distance], on screen. */
+        fun bend(distance: Double): Double {
+            val ahead = distance - 1
+            val turn = travelled * ROAD_WINDING
+            return ROAD_SWING * unit / distance *
+                (sin(turn + ahead * ROAD_WINDING) - sin(turn) - ahead * ROAD_WINDING * cos(turn))
+        }
         fun mark(x: Double, y: Double, size: Int) {
-            if (g.reached(hypot(x - cx, y - cy), t)) g.square(x, y, size)
+            if (g.reached(hypot(x - cx, y - horizon), t)) g.square(x, y, size)
         }
-        for (x in 0 until g.w) if (hash(x, 1, 0) < 0.34f) mark(x + 0.5, cy + 0.5, 1)
-        for (y in (cy + 3).toInt() + 1 until g.h) {
-            val z = 100 / (y - cy)
-            for (side in SIDES) if (hash(y, side + 5, 0) < 0.8f) mark(cx + side * 46 / z, y.toDouble(), 1)
-            if (z < 9 && (z * 2.4 + t * 2.6).mod(1.5) < 0.55) mark(cx, y.toDouble(), if (z < 1.6) 2 else 1)
-        }
-        for (k in 0 until 14) {
-            val near = (k / 14.0 + t * 0.07).mod(1.0)
-            val z = 0.5 + 9 * (1 - near) * (1 - near)
+
+        for (x in 0 until g.w) if (hash(x, 1, 0) < 0.34f) mark(x + 0.5, horizon + 0.5, 1)
+        for (y in (horizon + 5).toInt() + 1 until g.h) {
+            val distance = drop / (y - horizon)
+            val middle = cx + bend(distance)
             for (side in SIDES) {
-                val x = cx + side * 62 / z
-                val y = cy - 20 / z
-                mark(x, y, max(1, (2.6 / z).roundToInt()))
-                for (q in 0 until 4) mark(x, y + (q + 2) * 5 / z, 1)
+                if (hash(y, side + 5, 0) < 0.8f) mark(middle + side * 17 * unit / distance, y.toDouble(), 1)
+            }
+            if (distance < 6 && (travelled + distance).mod(0.6) < 0.22) {
+                mark(middle, y.toDouble(), if (distance < 0.6) 2 else 1)
+            }
+        }
+        // Lamp posts stand still beside the road and come closer as the car drives on.
+        val first = floor((travelled - 0.7) / POST_SPACING).toInt() + 1
+        for (k in first until first + POSTS) {
+            val distance = k * POST_SPACING - travelled + 1
+            val middle = cx + bend(distance)
+            for (side in SIDES) {
+                val x = middle + side * 30 * unit / distance
+                val top = horizon + (drop - 36 * unit) / distance
+                for (q in 0..4) {
+                    // Far posts would clump at the horizon, so they appear dot by dot as they come closer.
+                    if (hash(k, q, 17) > POST_SIGHT - distance) continue
+                    mark(x, top + q * 9 * unit / distance, if (q == 0) max(1, (1.6 * unit / distance).roundToInt()) else 1)
+                }
             }
         }
     }
