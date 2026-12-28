@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,7 +29,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.core.graphics.createBitmap
 import io.github.maksimverzakov.hush.R
 import io.github.maksimverzakov.hush.ui.pixel.PixelArt
@@ -74,12 +77,16 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelField
 import io.github.maksimverzakov.hush.ui.pixel.PixelGrid
 import io.github.maksimverzakov.hush.ui.pixel.PunkTacticsArt
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
+import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
 
 /** The logo is drawn in half-size cells, so that it stays small. */
 private const val LOGO_CELLS_PER_GRID_CELL = 2
 
+private val SIDE_MARGIN = 32.dp
+private val MAX_TEXT_WIDTH = 420.dp
+
 /**
- * How the app works, who built it and the privacy policy. It covers the main screen cell by cell and
+ * How the app works, who built it, the privacy policy and the app version. It covers the main screen cell by cell and
  * leaves the same way. The close button takes the place of the button that opened it.
  */
 @Composable
@@ -120,42 +127,80 @@ fun InfoPage(isOpen: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
+/** The tips in the middle, the maker's banner at the bottom, and the privacy policy and version beside the close button. */
 @Composable
 private fun InfoText(grid: PixelGrid) {
     val cell = with(LocalDensity.current) { grid.cellPx.toDp() }
-    Column(
-        modifier = Modifier
+    BoxWithConstraints(
+        Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            // Keeps clear of the close button.
-            .padding(bottom = cell * (grid.rows - grid.info.top))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 32.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .padding(bottom = cell * (grid.rows - grid.info.top - grid.info.height)),
     ) {
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.info_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(24.dp))
-            Tip(PixelArt.swipeSideways, R.string.info_sound, grid)
-            Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
-            Tip(PixelArt.moon.last(), R.string.info_background, grid)
-            Spacer(Modifier.height(32.dp))
-            MakerFooter(grid)
-            Spacer(Modifier.height(4.dp))
-            Link(stringResource(R.string.info_privacy), stringResource(R.string.link_privacy))
+        val textWidth = min(maxWidth - SIDE_MARGIN * 2, MAX_TEXT_WIDTH)
+        val closeButtonLeft = maxWidth - cell * (grid.cols - grid.info.left)
+        val bottomRowWidth = min(textWidth, closeButtonLeft - (maxWidth - textWidth) / 2)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                Column(
+                    // Fills the screen, so that the banner is at the bottom, and scrolls when there is more.
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(min = maxHeight)
+                        .padding(top = 24.dp)
+                        .width(textWidth),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Spacer(Modifier)
+                    Tips(grid)
+                    MakerBanner(grid, Modifier.padding(top = 32.dp))
+                }
+            }
+            Box(Modifier.width(textWidth)) {
+                PrivacyAndVersion(Modifier.width(bottomRowWidth).heightIn(min = cell * grid.info.height))
+            }
         }
+    }
+}
+
+@Composable
+private fun Tips(grid: PixelGrid) {
+    Column {
+        Text(
+            text = stringResource(R.string.info_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(24.dp))
+        Tip(PixelArt.swipeSideways, R.string.info_sound, grid)
+        Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
+        Tip(PixelArt.moon.last(), R.string.info_background, grid)
+    }
+}
+
+@Composable
+private fun PrivacyAndVersion(modifier: Modifier) {
+    val context = LocalContext.current
+    val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Link(stringResource(R.string.info_privacy), stringResource(R.string.link_privacy))
+        Text(
+            text = stringResource(R.string.info_version, version),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = QUIET_INK_ALPHA),
+        )
     }
 }
 
 /** The small Punk Tactics logo with the motto beside it. A tap opens the website, and the logo dips while pressed. */
 @Composable
-private fun MakerFooter(grid: PixelGrid) {
+private fun MakerBanner(grid: PixelGrid, modifier: Modifier) {
     val ink = MaterialTheme.colorScheme.primary
     val maker = stringResource(R.string.maker)
     val website = stringResource(R.string.link_website)
@@ -166,7 +211,7 @@ private fun MakerFooter(grid: PixelGrid) {
     val cell = with(LocalDensity.current) { cellPx.toDp() }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 48.dp)
             .clickable(interactionSource = touches, indication = null, role = Role.Button) {
                 uriHandler.openInBrowser(website)

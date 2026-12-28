@@ -257,7 +257,8 @@ class HushScreenRobolectricTest {
 
         composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performClick()
         composeRule.onNodeWithText("Do good.\nThrow it in the water.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        composeRule.onNodeWithText("Privacy policy").performClick()
+        composeRule.onNodeWithText("Version 1.0").assertIsDisplayed()
         assertEquals(
             listOf(
                 "https://punk-tactics.github.io/hush.html",

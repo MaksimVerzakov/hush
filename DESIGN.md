@@ -42,7 +42,7 @@ Canonical source: [`Color.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hu
 | :--- | :--- | :--- | :--- |
 | Background | `background` / `surface` | `#0E1116` | Main canvas and launch/splash background |
 | Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, play and pause marks, info page text |
-| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the moon and info buttons |
+| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the moon and info buttons, the app version |
 | Ink, fill | `primaryContainer`, `surfaceContainerHigh` | `#1F242B` | Play/Pause disc, the same while playing and paused |
 
 ---
@@ -58,7 +58,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 | `headlineMedium` | Regular (400) | `38sp` | `44sp` | `-0.5sp` | Active sound title (`White`, `Pink`, `Brown`, `Womb`, `Rain`, `Fan`, `Car`, `Plane`) |
 | `headlineSmall` (Jersey 10) | Regular (400) | `42sp` | `44sp` | `0sp` | Info page title |
 | `titleLarge` (Jersey 10) | Regular (400) | `28sp` | `30sp` | `0sp` | Info page tips |
-| `bodyLarge` (Jersey 10) | Regular (400) | `20sp` | `22sp` | `0sp` | Info page motto and privacy policy link |
+| `bodyLarge` (Jersey 10) | Regular (400) | `20sp` | `22sp` | `0sp` | Info page motto, privacy policy link and version |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
 | `bodyMedium` | Regular (400) | `16sp` | `22sp` | `0.2sp` | Faded prev/next sound previews and faded next timer preview below |
 | `bodySmall` | Regular (400) | `12sp` | `16sp` | `0.3sp` | Small captions |
@@ -76,8 +76,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 - **The Timer Scrolls Like a List:** the times move up and down with a vertical drag, and the next one below becomes the active one. A time that leaves loses its pixels within half a step, and the name is drawn on top, so nothing covers the sound name. The next time is hidden while playing and shows again during a drag.
 - **Arrows Open With the Swipe:** both arrows grow and move outward by up to `2` cells halfway through, then spring back.
 - **Background Button:** the moon of the app icon in the bottom left corner, always in quiet ink. It is filled while the background is on. Turned off, it loses its inner cells over `450ms` until only the outline is left.
-- **Info Page:** the button in the bottom right corner opens it. It is always in quiet ink, because it is rarely needed. While the page is open, the close button takes the same place. The page covers the main screen cell by cell over `400ms`, in random order, and leaves the same way. It holds the three controls, the maker's footer and the privacy policy link (Google Play requires it in the app), and nothing else. Links open in the browser, because Hush has no internet access.
-- **Maker's Footer:** the small Punk Tactics pixel logo (`PunkTacticsArt`) with the motto in italics beside it, on one line and in full ink. It is drawn in half-size cells. A tap opens the website, and the logo dips while pressed.
+- **Info Page:** the button in the bottom right corner opens it. It is always in quiet ink, because it is rarely needed. While the page is open, the close button takes the same place. The page covers the main screen cell by cell over `400ms`, in random order, and leaves the same way. It holds the three controls, the maker's banner, the privacy policy link (Google Play requires it in the app) and the app version, and nothing else. The tips are in the middle, the banner is at the bottom, and the privacy policy and version share the last row with the close button. On short screens the tips and banner scroll above that row. Links open in the browser, because Hush has no internet access.
+- **Maker's Banner:** at the bottom of the info page, the small Punk Tactics pixel logo (`PunkTacticsArt`) with the motto in italics beside it, on one line and in full ink. It is drawn in half-size cells. A tap opens the website, and the logo dips while pressed.
 - **App Icon:** a pixel crescent (`#B8C9E2`) alone on the night canvas, in `3dp` cells. The themed icon and the splash use the same crescent, and the notification icon is the same moon in `2dp` cells.
 - **Media Player (`NotificationArt`):** Android draws the card, its font and, from Android 13, its buttons. Hush supplies the picture, and the card takes its colors from it. From Android 13 the picture fills the card: a still frame of the sound's background on the night canvas, in full ink because Android darkens it to about the quiet strength, coming from around the play button and falling apart before the text. Older versions show the sound's pixel icon in a square, with pixel arrows and Play/Pause.
 - **Pixels Travel:** in every icon, name and Play/Pause change each cell moves to a place in the next picture (`PixelMorph`, shortest total distance). Never crossfade.
@@ -96,7 +96,7 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 | Component | Role & Visual Pattern |
 | :--- | :--- |
 | `PixelStage` | The whole main screen as one pixel picture: generative background, sound icon and name, timer, arrows, Play/Pause, background and info buttons on one shared grid, with invisible touch areas on top that carry clicks and TalkBack labels |
-| `InfoPage` | The page behind the info button: three tips with pixel pictures, the maker's small pixel logo and motto, and the privacy policy link. Real text in Jersey 10, so it wraps, scrolls and follows the system font size |
+| `InfoPage` | The page behind the info button: three tips with pixel pictures, the maker's small pixel logo and motto, the privacy policy link and the app version. Real text in Jersey 10, so it wraps, scrolls and follows the system font size |
 
 ---
 
