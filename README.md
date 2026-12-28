@@ -15,7 +15,7 @@ Hush plays one steady sound for as long as you want, through your phone or a Blu
 - **Eight sounds:** White, Pink, Brown, Womb, Rain, Fan, Car and Plane, all set to about the same loudness.
 - **Endless play or a sleep timer:** 30 minutes, 1, 2, 4 or 8 hours, with a gentle fade over the last minute.
 - **Swipe to choose:** left and right for the sound, up and down for the timer.
-- **Pixel look for a dark room:** one soft moonlight blue on a dark screen. Each sound has its own moving background, and the eye button turns it off.
+- **Pixel look for a dark room:** one soft moonlight blue on a dark screen. Each sound has its own moving background, and the picture button turns it off.
 - **Plays all night:** the sound continues with the screen locked or the app closed. After a short interruption such as a call, it starts again.
 - **Lock screen controls:** play, pause, change the sound, or move along the timer. Play and pause buttons on a Bluetooth speaker work too.
 - **Bluetooth safety:** if the speaker disconnects, Hush pauses instead of jumping to the phone's speaker.

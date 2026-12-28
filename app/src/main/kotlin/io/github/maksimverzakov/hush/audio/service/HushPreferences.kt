@@ -24,7 +24,7 @@ class HushPreferences(context: Context) {
 
     fun loadTimerOption(): SleepTimerOption {
         val raw = prefs.getString(KEY_TIMER_OPTION, null)
-        return SleepTimerOption.entries.firstOrNull { it.name == raw } ?: SleepTimerOption.ENDLESS
+        return SleepTimerOption.entries.firstOrNull { it.name == raw } ?: SleepTimerOption.DEFAULT
     }
 
     fun saveTimerOption(option: SleepTimerOption) {

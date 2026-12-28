@@ -37,8 +37,8 @@ class HushScreenTest {
         composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
-        composeRule.onNodeWithText("∞").assertIsDisplayed()
         composeRule.onNodeWithText("30:00").assertIsDisplayed()
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
     }
 
     @Test

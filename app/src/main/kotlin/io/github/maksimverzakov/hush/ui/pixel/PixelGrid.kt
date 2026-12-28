@@ -31,6 +31,7 @@ data class PixelGrid(
     val next: CellRect,
     val button: CellRect,
     val visualToggle: CellRect,
+    val info: CellRect,
 ) {
     companion object {
         const val ICON_SIZE = 24
@@ -42,6 +43,8 @@ data class PixelGrid(
         const val CIRCLE_GAP = 8
         /** From the middle of the name to the middle of an arrow. The widest name reaches 21 cells. */
         const val ARROW_DISTANCE = 28
+        /** Keeps the corner buttons away from rounded screen corners and the back gesture. */
+        private const val CORNER_GAP = 6
         private const val CELL_DP = 3.5f
         private const val MAX_CELLS_ON_SHORT_SIDE = 130f
         private const val LARGE_TEXT_FONT_SCALE = 1.5f
@@ -114,7 +117,9 @@ data class PixelGrid(
                 previous = CellRect(centerX - ARROW_DISTANCE - touch / 2, arrowTop, touch, touch),
                 next = CellRect(centerX + ARROW_DISTANCE - touch / 2, arrowTop, touch, touch),
                 button = button,
-                visualToggle = CellRect(right - touch - 2, top + 2, touch, touch),
+                // The two small buttons sit in the bottom corners, within reach of a thumb.
+                visualToggle = CellRect(left + CORNER_GAP, bottom - touch - CORNER_GAP, touch, touch),
+                info = CellRect(right - touch - CORNER_GAP, bottom - touch - CORNER_GAP, touch, touch),
             )
         }
     }

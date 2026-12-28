@@ -1,9 +1,13 @@
 package io.github.maksimverzakov.hush.ui
 
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +20,9 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +41,7 @@ import org.robolectric.annotation.Config
 class HushScreenRobolectricTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun rendersMinimalHeaderlessScreenWithPrevNextSoundAndNextTimerPreview() {
@@ -56,10 +63,10 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
 
-        // Active timer (∞) with ONLY next option (30:00) below
-        composeRule.onNodeWithText("∞").assertIsDisplayed()
+        // Active timer (30:00) with ONLY next option (1:00:00) below
         composeRule.onNodeWithText("30:00").assertIsDisplayed()
-        composeRule.onNodeWithText("8:00:00").assertDoesNotExist()
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
+        composeRule.onNodeWithText("∞").assertDoesNotExist()
     }
 
     @Test
@@ -83,7 +90,9 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeLeft() }
         composeRule.onNodeWithText("Pink").assertIsSelected()
 
-        // Swipe down from ∞ wraps circularly to 8:00:00 (with ∞ peeking below)
+        // Swipe down from 30:00 to ∞, then wrap circularly to 8:00:00 (with ∞ peeking below)
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.onNodeWithText("∞").assertIsDisplayed()
         composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeDown() }
         composeRule.onNodeWithText("8:00:00").assertIsDisplayed()
         composeRule.onNodeWithText("∞").assertIsDisplayed()
@@ -119,7 +128,7 @@ class HushScreenRobolectricTest {
         // Verify accessible sound and timer labels
         composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Set sleep timer to 30:00").performClick()
+        composeRule.onNodeWithContentDescription("Sleep timer: 30:00").assertIsDisplayed()
 
         // Start playback and advance partway through 30:00 countdown
         composeRule.onNodeWithContentDescription("Play White").performClick()
@@ -196,7 +205,7 @@ class HushScreenRobolectricTest {
     }
 
     @Test
-    fun topRightAmbientVisualToggle_switchesBackgroundAnimationOnAndOff() {
+    fun backgroundButton_switchesBackgroundAnimationOnAndOff() {
         val viewModel = HushViewModel(FakePlaybackController())
 
         composeRule.setContent {
@@ -216,6 +225,48 @@ class HushScreenRobolectricTest {
 
         // Toggled back on
         composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed()
+    }
+
+    @Test
+    fun infoPage_explainsTheAppOpensLinksAndClosesAgain() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                HushTheme {
+                    HushRoute(viewModel = HushViewModel(FakePlaybackController()))
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("info_page").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("How it works").performClick()
+        composeRule.onNodeWithText("Swipe left or right to change the sound").assertIsDisplayed()
+        composeRule.onNodeWithText("Swipe up or down to set the timer").assertIsDisplayed()
+        composeRule.onNodeWithText("Tap this picture to turn the background on or off").assertIsDisplayed()
+        // The main screen is out of reach while it is covered
+        composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
+        composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
+
+        composeRule.onNodeWithText("Built by Punk Tactics").performClick()
+        composeRule.onNodeWithText("Support Hush").performClick()
+        assertEquals(2, opened.distinct().size)
+        assertTrue(opened.all { it.startsWith("https://") })
+
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        composeRule.onNodeWithTag("info_page").assertDoesNotExist()
+        composeRule.onNodeWithText("White").assertIsSelected()
+
+        // Back closes it too
+        composeRule.onNodeWithContentDescription("How it works").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("info_page").assertDoesNotExist()
+        assertFalse(composeRule.activity.isFinishing)
     }
 
     @Test
@@ -240,6 +291,6 @@ class HushScreenRobolectricTest {
             )
         }
         composeRule.onNodeWithText("White").assertIsSelected()
-        composeRule.onNodeWithText("∞").assertIsDisplayed()
+        composeRule.onNodeWithText("30:00").assertIsDisplayed()
     }
 }

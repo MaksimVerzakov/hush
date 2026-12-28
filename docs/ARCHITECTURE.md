@@ -41,6 +41,7 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
     │   ├── PixelField.kt               # Generative background, one rule per sound
     │   └── PixelScene.kt               # Puts background and controls together as ARGB cells
     ├── components/
+    │   ├── InfoPage.kt                 # Tips, maker and support link, covering the main screen cell by cell
     │   └── PixelStage.kt               # Draws the scene, paces background frames, touch areas and TalkBack
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state

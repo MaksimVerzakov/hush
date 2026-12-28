@@ -2,9 +2,14 @@ package io.github.maksimverzakov.hush.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.maksimverzakov.hush.R
+
+/** The pixel font of the sound names, for the info page. */
+private val Jersey = FontFamily(Font(R.font.jersey10))
 
 val HushTypography = Typography(
     headlineMedium = TextStyle(
@@ -15,18 +20,18 @@ val HushTypography = Typography(
         letterSpacing = (-0.5).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = Jersey,
         fontWeight = FontWeight.Normal,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontSize = 42.sp,
+        lineHeight = 44.sp,
         letterSpacing = 0.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.2.sp,
+        fontFamily = Jersey,
+        fontWeight = FontWeight.Normal,
+        fontSize = 28.sp,
+        lineHeight = 30.sp,
+        letterSpacing = 0.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,

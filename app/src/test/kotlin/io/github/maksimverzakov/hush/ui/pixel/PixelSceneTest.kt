@@ -84,7 +84,7 @@ class PixelSceneTest {
             val bar = (24 * density).toInt()
             val grid = PixelGrid.create(w, h, density, fontScale, insetTopPx = bar, insetBottomPx = bar)
             val drawn = listOf(grid.icon, grid.name, grid.timer, grid.timerPreview, grid.button)
-            for (area in drawn + grid.previous + grid.next + grid.visualToggle) {
+            for (area in drawn + grid.previous + grid.next + grid.visualToggle + grid.info) {
                 assertTrue("$area on $w x $h at $fontScale", area.left >= 0 && area.left + area.width <= grid.cols)
                 assertTrue("$area on $w x $h at $fontScale", area.top >= 0 && area.top + area.height <= grid.rows)
             }
@@ -95,13 +95,17 @@ class PixelSceneTest {
             for (area in listOf(grid.icon, grid.name, grid.timer, grid.timerPreview)) {
                 assertTrue(area.top >= grid.main.top && area.top + area.height <= grid.main.top + grid.main.height)
             }
+            // The corner buttons stay clear of both circles' contents and of the arrows.
+            for (corner in listOf(grid.visualToggle, grid.info)) for (area in drawn + grid.previous + grid.next) {
+                assertTrue("$corner overlaps $area on $w x $h at $fontScale", !overlap(corner, area))
+            }
             assertTrue("circles touch on $w x $h", !overlap(grid.main, grid.button))
             if (grid.textScale == 1) {
                 // The widest name, Brown, reaches 21 cells to each side.
                 assertTrue(grid.previous.left + grid.previous.width <= grid.name.centerX - 21)
                 assertTrue(grid.next.left >= grid.name.centerX + 21)
             }
-            for (touch in listOf(grid.previous, grid.next, grid.visualToggle, grid.button)) {
+            for (touch in listOf(grid.previous, grid.next, grid.visualToggle, grid.info, grid.button)) {
                 assertTrue(touch.width * grid.cellPx >= 48 * density)
             }
         }
@@ -136,12 +140,14 @@ class PixelSceneTest {
     }
 
     @Test
-    fun eye_staysInPlaceWhileItOpens() {
-        assertEquals(1, PixelArt.eye.map { it.width to it.height }.distinct().size)
-        // A closed eye holds nothing, and it never gets smaller while it opens.
-        val openness = PixelArt.eye.map { it.inside.size }
-        assertEquals(0, openness.first())
-        assertEquals(openness.sorted(), openness)
+    fun backgroundButton_staysInPlaceWhileItIsStruckThrough() {
+        val steps = PixelArt.background
+        assertEquals(1, steps.map { it.width to it.height }.distinct().size)
+        assertEquals(steps.size, steps.map { it.cells() }.distinct().size)
+        // Shown is the whole picture. Hidden has a line from the first row to the last.
+        val line = steps.first().cells() - steps.last().cells()
+        assertEquals(0, line.minOf { it.second })
+        assertEquals(steps.first().height - 1, line.maxOf { it.second })
     }
 
     @Test

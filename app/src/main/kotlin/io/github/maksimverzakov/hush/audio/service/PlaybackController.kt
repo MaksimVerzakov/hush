@@ -17,8 +17,8 @@ import kotlinx.coroutines.flow.update
 data class PlaybackSnapshot(
     val selectedSound: SoundType = SoundType.WHITE_NOISE,
     val isPlaying: Boolean = false,
-    val selectedTimer: SleepTimerOption = SleepTimerOption.ENDLESS,
-    val remainingSeconds: Long? = null,
+    val selectedTimer: SleepTimerOption = SleepTimerOption.DEFAULT,
+    val remainingSeconds: Long? = selectedTimer.durationSeconds,
 )
 
 /**

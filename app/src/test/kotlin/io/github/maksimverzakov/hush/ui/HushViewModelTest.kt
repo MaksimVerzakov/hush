@@ -31,14 +31,14 @@ class HushViewModelTest {
     }
 
     @Test
-    fun initialState_isPausedAndEndless() {
+    fun initialState_isPausedAtThirtyMinutes() {
         val viewModel = HushViewModel(FakePlaybackController())
         val state = viewModel.uiState.value
 
         assertEquals(SoundType.WHITE_NOISE, state.selectedSound)
         assertFalse(state.isPlaying)
-        assertEquals(SleepTimerOption.ENDLESS, state.selectedTimer)
-        assertNull(state.remainingSeconds)
+        assertEquals(SleepTimerOption.THIRTY_MINUTES, state.selectedTimer)
+        assertEquals(1_800L, state.remainingSeconds)
         assertTrue(state.isVisualBackgroundEnabled)
     }
 
