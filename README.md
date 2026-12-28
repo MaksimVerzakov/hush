@@ -1,89 +1,57 @@
+<img src="docs/images/icon.png" width="96" alt="Hush icon: a pixel crescent moon" />
+
 # Hush
 
-A clean, minimalistic, offline Android sleep sound app built with Kotlin, Jetpack Compose, and Material 3.
+Endless sleep sounds for Android. Free, offline, no ads.
 
-## Features (Version 1)
+Hush plays one steady sound for as long as you want, through your phone or a Bluetooth speaker. The sounds are generated live on the phone, so there are no recordings and no loop you can hear repeating.
 
-- **8 procedurally generated sounds** (zero recordings, zero loop gaps, zero sound licenses), ordered by type:
-  - **Colored noise:** White, Pink, Brown
-  - **Organic & nature:** Womb, Rain
-  - **Mechanical:** Fan, Car, Plane
-- **Single-sound playback** — calm, distraction-free always-dark Material 3 bedside UI with circular 2D swipe gestures (left/right for sounds, up/down for timer).
-- **Endless playback & sleep timer** — play endlessly or set a timer for `30 min`, `1 hour`, `2 hours`, `4 hours`, or `8 hours` with a smooth 1-minute fade-out.
-- **Lock screen & Bluetooth friendly**:
-  - Keeps playing with the screen locked or the app closed via a `mediaPlayback` foreground service.
-  - Lock-screen media notification shows the active sound, selected timer preset, Previous/Play-Pause/Next controls, and a scrubbable progress bar for timed presets.
-  - Immediately pauses and flushes audio if a Bluetooth speaker (e.g., JBL) disconnects so noise never jumps to the phone's built-in speaker.
-- **100% offline & free**:
-  - Zero `INTERNET` or network permissions.
-  - No ads, no in-app purchases, no accounts, no analytics, no runtime permissions, and no data collection.
-  - Safe-volume guidance in [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) and store listing (zero nagging banners on the dark bedside screen).
+| Rain | Womb | Fan | Plane |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/rain.png" width="180" alt="Rain playing" /> | <img src="docs/images/womb.png" width="180" alt="Womb playing" /> | <img src="docs/images/fan.png" width="180" alt="Fan playing" /> | <img src="docs/images/plane.png" width="180" alt="Plane playing" /> |
 
-## Documentation
+## Features
 
-- [`AGENTS.md`](AGENTS.md) — Contributor & AI agent workflow rules
-- [`DESIGN.md`](DESIGN.md) — Dark-first Material 3 design system, tokens & component registry
-- [`SECURITY.md`](SECURITY.md) — Offline-first, zero-telemetry & Bluetooth audio safety policy
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Package layout, procedural DSP engine & foreground playback service
-- [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) — Plain-language privacy policy (Google Play ready)
-- [`docs/PUBLISHING.md`](docs/PUBLISHING.md) — Sideload APK QA checklist & Google Play release guide
+- **Eight sounds:** White, Pink, Brown, Womb, Rain, Fan, Car and Plane, all set to about the same loudness.
+- **Endless play or a sleep timer:** 30 minutes, 1, 2, 4 or 8 hours, with a gentle fade over the last minute.
+- **Swipe to choose:** left and right for the sound, up and down for the timer.
+- **Pixel look for a dark room:** one soft moonlight blue on a dark screen. Each sound has its own moving background, and the eye button turns it off.
+- **Plays all night:** the sound continues with the screen locked or the app closed. After a short interruption such as a call, it starts again.
+- **Lock screen controls:** play, pause, change the sound, or move along the timer. Play and pause buttons on a Bluetooth speaker work too.
+- **Bluetooth safety:** if the speaker disconnects, Hush pauses instead of jumping to the phone's speaker.
+- **Private:** no internet permission, accounts, analytics or purchases. See the [privacy policy](docs/PRIVACY_POLICY.md).
 
-## Building & Testing
+Hush is an ambient sound app, not a medical device. Near a baby, keep the volume low and the speaker at a safe distance.
 
-Requires JDK 17 and Android SDK (API 36).
+## Install
+
+Hush needs Android 8.0 or newer. It isn't on Google Play yet, so for now you build it yourself with JDK 17 and the Android SDK (API 36):
 
 ```bash
-# Run all unit tests (DSP engine, monotonic sleep timer, ViewModel)
-./gradlew testDebugUnitTest
-
-# Build debug APK (ready for direct sideloading)
 ./gradlew assembleDebug
-# Output: app/build/outputs/apk/debug/app-debug.apk
-
-# Build minified release APK
-./gradlew assembleRelease
-# Output: app/build/outputs/apk/release/app-release-unsigned.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Release Stage 1: Direct APK Install & Overnight JBL Test
+If your phone stops the sound overnight, set Hush's battery usage to **Unrestricted** in Android's app settings. Samsung, Xiaomi and OnePlus phones are the most likely to need this.
 
-1. Build and install the APK on your phone:
-   ```bash
-   ./gradlew assembleDebug
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
-   ```
-   *(Or copy `app-debug.apk` to your phone and install directly.)*
-2. Connect your JBL (or other Bluetooth speaker) and start a sound in **Hush**.
-3. **Verification checks**:
-   - Lock the screen and close the app from recents — playback continues seamlessly overnight.
-   - Verify the lock screen displays the sound name, timer preset subtitle, Previous/Play-Pause/Next controls, and scrubbable timer progress bar (when timed).
-   - Turn off or disconnect the Bluetooth speaker — playback pauses immediately without jumping to the phone speaker.
-   - *(Tip for aggressive OEM battery managers such as Samsung/Xiaomi/OnePlus: set Hush's battery usage to **Unrestricted** in Android App Info if the OEM kills background services overnight.)*
+## Development
 
-## Release Stage 2: Google Play Free Public Release
-
-### Signing & Building the App Bundle (AAB)
-
-Export your upload keystore credentials (never commit keystores or passwords to Git) and run:
+Hush is written in Kotlin with Jetpack Compose. Run the unit tests with:
 
 ```bash
-export HUSH_KEYSTORE_PATH=/path/to/hush-upload.jks
-export HUSH_KEYSTORE_PASSWORD=...
-export HUSH_KEY_ALIAS=...
-export HUSH_KEY_PASSWORD=...
-
-./gradlew bundleRelease
-# Output: app/build/outputs/bundle/release/app-release.aab
+./gradlew testDebugUnitTest
 ```
 
-### Google Play Checklist
-- **Closed test requirement** (personal Play accounts created after 13 Nov 2023): run a closed test with **at least 12 testers opted in for 14 consecutive days** before applying for production access.
-- **Data Safety declaration**: No data collected, no data shared, no internet access.
-- **Foreground service declaration (`mediaPlayback`)**: Continuous local sleep-sound audio playback controlled by the user from the app and lock-screen media controls.
-- **Store listing copy**: Describe Hush simply as a free, offline ambient & sleep sound generator. **Make no medical or "proven to help babies sleep" claims.**
+- [Architecture](docs/ARCHITECTURE.md): code layout, sound generation and playback service
+- [Design system](DESIGN.md): the pixel grid, color and type
+- [Security](SECURITY.md): offline and audio safety rules
+- [Publishing](docs/PUBLISHING.md): phone test checklist, signing and Google Play release
+- [Contributor rules](AGENTS.md): for people and AI agents
 
 ## License
 
 Copyright © 2026 Maksim Verzakov.
 
 Hush is free software licensed under the [GNU General Public License v3.0](LICENSE). Derivatives must retain attribution and remain open source under GPLv3 (no closed-source/proprietary redistribution).
+
+The bundled Jersey 10 font has its own license, the [SIL Open Font License](docs/licenses/Jersey10-OFL.txt).
