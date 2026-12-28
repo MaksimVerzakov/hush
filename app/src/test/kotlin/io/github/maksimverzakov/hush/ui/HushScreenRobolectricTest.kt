@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
@@ -250,15 +251,17 @@ class HushScreenRobolectricTest {
         // The main screen is out of reach while it is covered
         composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
         composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
+        // and a sideways swipe across the footer opens nothing
+        composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performTouchInput { swipeLeft() }
+        assertEquals(emptyList<String>(), opened)
 
-        composeRule.onNodeWithText("Brought to you by Punk Tactics").performClick()
-        composeRule.onNodeWithText("Do good.\nThrow it in the water.").assertIsDisplayed()
-        composeRule.onNodeWithText("Support Punk Tactics").performClick()
-        composeRule.onNodeWithText("Privacy policy").performClick()
+        composeRule.onNodeWithText("Brought to you by").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performClick()
+        composeRule.onNodeWithText("Do good.\nThrow it in the water.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()
         assertEquals(
             listOf(
                 "https://punk-tactics.github.io/hush.html",
-                "https://ko-fi.com/T0G12D9ZK5",
                 "https://github.com/Punk-Tactics/hush/blob/main/docs/PRIVACY_POLICY.md",
             ),
             opened,

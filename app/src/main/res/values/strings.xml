@@ -32,12 +32,10 @@
     <string name="info_timer">Swipe up or down to set the timer</string>
     <string name="info_background">Tap the moon to turn the background on or off</string>
     <string name="maker" translatable="false">Punk Tactics</string>
-    <string name="info_website">Brought to you by %1$s</string>
+    <string name="info_brought_by">Brought to you by</string>
     <string name="info_motto">Do good.\nThrow it in the water.</string>
-    <string name="info_support">Support %1$s</string>
     <string name="info_privacy">Privacy policy</string>
     <string name="link_website" translatable="false">https://punk-tactics.github.io/hush.html</string>
-    <string name="link_support" translatable="false">https://ko-fi.com/T0G12D9ZK5</string>
     <string name="link_privacy" translatable="false">https://github.com/Punk-Tactics/hush/blob/main/docs/PRIVACY_POLICY.md</string>
 
     <!-- Sleep timer (unified digital duration format + infinity symbol) -->

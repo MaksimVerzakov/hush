@@ -8,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,27 +39,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
@@ -63,10 +74,14 @@ import io.github.maksimverzakov.hush.R
 import io.github.maksimverzakov.hush.ui.pixel.PixelArt
 import io.github.maksimverzakov.hush.ui.pixel.PixelField
 import io.github.maksimverzakov.hush.ui.pixel.PixelGrid
+import io.github.maksimverzakov.hush.ui.pixel.PunkTacticsArt
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
+import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * How the app works, who built it, how to support it and the privacy policy. It covers the main screen cell by cell and
+ * How the app works, who built it and the privacy policy. It covers the main screen cell by cell and
  * leaves the same way. The close button takes the place of the button that opened it.
  */
 @Composable
@@ -83,8 +98,8 @@ fun InfoPage(isOpen: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier
         modifier
             .fillMaxSize()
             .testTag("info_page")
-            // Keeps swipes and taps from reaching the main screen below.
-            .pointerInput(Unit) {},
+            // Keeps touches from reaching the main screen below, and a sideways swipe from opening a link.
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } },
     ) {
         val grid = pixelGrid(constraints) ?: return@BoxWithConstraints
         Box(
@@ -117,11 +132,11 @@ private fun InfoText(grid: PixelGrid) {
             // Keeps clear of the close button.
             .padding(bottom = cell * (grid.rows - grid.info.top))
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 32.dp).widthIn(max = 420.dp).fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.info_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -132,22 +147,81 @@ private fun InfoText(grid: PixelGrid) {
             Tip(PixelArt.swipeSideways, R.string.info_sound, grid)
             Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
             Tip(PixelArt.moon.last(), R.string.info_background, grid)
-            Spacer(Modifier.height(32.dp))
-            val maker = stringResource(R.string.maker)
-            Link(stringResource(R.string.info_website, maker), underlined = maker, stringResource(R.string.link_website))
-            Text(
-                text = stringResource(R.string.info_motto),
-                style = MaterialTheme.typography.titleLarge,
-                fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onBackground,
+        }
+        Spacer(Modifier.height(32.dp))
+        MakerFooter(grid)
+        Spacer(Modifier.height(16.dp))
+        Link(stringResource(R.string.info_privacy), stringResource(R.string.link_privacy))
+    }
+}
+
+/** The Punk Tactics fish above its water, and the motto. A tap opens the website, and the fish dips while pressed. */
+@Composable
+private fun MakerFooter(grid: PixelGrid) {
+    val ink = MaterialTheme.colorScheme.primary
+    val maker = stringResource(R.string.maker)
+    val website = stringResource(R.string.link_website)
+    val uriHandler = LocalUriHandler.current
+    val touches = remember { MutableInteractionSource() }
+    val isPressed by touches.collectIsPressedAsState()
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The same cells as the rest of the app, or smaller ones on a screen too narrow for the logo.
+        val cellPx = min(grid.cellPx, constraints.maxWidth / PunkTacticsArt.logo.width).coerceAtLeast(1)
+        val cell = with(LocalDensity.current) { cellPx.toDp() }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(interactionSource = touches, indication = null, role = Role.Button) {
+                    uriHandler.openInBrowser(website)
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            FooterText(stringResource(R.string.info_brought_by))
+            Spacer(Modifier.height(12.dp))
+            Spacer(
+                Modifier
+                    .size(cell * PunkTacticsArt.logo.width, cell * PunkTacticsArt.logo.height)
+                    .offset { IntOffset(0, if (isPressed) cellPx else 0) }
+                    .drawSprite(PunkTacticsArt.logo, cellPx, ink)
+                    .semantics { contentDescription = maker },
             )
-            Spacer(Modifier.height(24.dp))
-            val support = stringResource(R.string.info_support, maker)
-            Link(support, underlined = support, stringResource(R.string.link_support))
-            val privacy = stringResource(R.string.info_privacy)
-            Link(privacy, underlined = privacy, stringResource(R.string.link_privacy))
+            Spacer(Modifier.height(cell * 2))
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(cell * PunkTacticsArt.water.height)
+                    .clipToBounds()
+                    .drawSprite(PunkTacticsArt.water, cellPx, ink.copy(alpha = QUIET_INK_ALPHA)),
+            )
+            Spacer(Modifier.height(12.dp))
+            FooterText(stringResource(R.string.info_motto), FontStyle.Italic)
         }
     }
+}
+
+@Composable
+private fun FooterText(text: String, fontStyle: FontStyle? = null) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontStyle = fontStyle,
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 32.dp),
+    )
+}
+
+/** Draws [sprite] centered from side to side, in cells of [cellPx] screen pixels. */
+private fun Modifier.drawSprite(sprite: Sprite, cellPx: Int, color: Color): Modifier = drawWithCache {
+    val cell = cellPx.toFloat()
+    val left = ((size.width - sprite.width * cell) / 2).roundToInt()
+    val path = Path().apply {
+        for (i in 0 until sprite.size) {
+            addRect(Rect(Offset(left + sprite.xs[i] * cell, sprite.ys[i] * cell), Size(cell, cell)))
+        }
+    }
+    onDrawBehind { drawPath(path, color) }
 }
 
 @Composable
@@ -166,31 +240,34 @@ private fun Tip(sprite: Sprite, text: Int, grid: PixelGrid) {
     }
 }
 
-/** A line that opens [url]. All of it can be tapped, and [underlined] is the part that looks like a link. */
+/** An underlined line that opens [url]. */
 @Composable
-private fun Link(text: String, underlined: String, url: String) {
+private fun Link(text: String, url: String) {
     val uriHandler = LocalUriHandler.current
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                // The browser does the rest: Hush itself has no internet access. Without a browser nothing happens.
-                try {
-                    uriHandler.openUri(url)
-                } catch (_: IllegalArgumentException) {
-                }
-            },
-        contentAlignment = Alignment.CenterStart,
+                uriHandler.openInBrowser(url)
+            }
+            .padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = buildAnnotatedString {
-                append(text)
-                val start = text.indexOf(underlined)
-                addStyle(SpanStyle(textDecoration = TextDecoration.Underline), start, start + underlined.length)
-            },
+            text = text,
             style = MaterialTheme.typography.titleLarge,
+            textDecoration = TextDecoration.Underline,
+            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onBackground,
         )
+    }
+}
+
+/** The browser does the rest: Hush itself has no internet access. Without a browser nothing happens. */
+private fun UriHandler.openInBrowser(url: String) {
+    try {
+        openUri(url)
+    } catch (_: IllegalArgumentException) {
     }
 }
 
