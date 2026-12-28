@@ -6,6 +6,8 @@ Endless sleep sounds for Android. Free, offline, no ads.
 
 Hush plays one steady sound for as long as you want, through your phone or a Bluetooth speaker. The sounds are generated live on the phone, so there are no recordings and no loop you can hear repeating.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/T0G12D9ZK5)
+
 | Rain | Womb | Fan | Plane |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/rain.png" width="180" alt="Rain playing" /> | <img src="docs/images/womb.png" width="180" alt="Womb playing" /> | <img src="docs/images/fan.png" width="180" alt="Fan playing" /> | <img src="docs/images/plane.png" width="180" alt="Plane playing" /> |
