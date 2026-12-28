@@ -127,6 +127,15 @@ class PixelSceneTest {
     }
 
     @Test
+    fun eye_staysInPlaceWhileItOpens() {
+        assertEquals(1, PixelArt.eye.map { it.width to it.height }.distinct().size)
+        // A closed eye holds nothing, and it never gets smaller while it opens.
+        val openness = PixelArt.eye.map { it.inside.size }
+        assertEquals(0, openness.first())
+        assertEquals(openness.sorted(), openness)
+    }
+
+    @Test
     fun closedIcons_hideTheBackgroundInside() {
         val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
         val icons = SoundType.entries.associateWith(PixelArt::icon)
