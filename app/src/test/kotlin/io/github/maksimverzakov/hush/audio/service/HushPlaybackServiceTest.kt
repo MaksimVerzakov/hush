@@ -129,15 +129,15 @@ class HushPlaybackServiceTest {
         assertEquals("Brown noise", notification.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("2 hours", notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
-        assertNull("Background artwork should be omitted", notification.getLargeIcon())
+        assertNotNull("Expected the pixel picture of the sound", notification.getLargeIcon())
         assertEquals("Expected Prev, Play/Pause, Next notification actions", 3, notification.actions?.size)
 
         val metadata = service.lastPublishedMetadata
         assertNotNull("Expected MediaMetadata on session", metadata)
         assertEquals("Brown noise", metadata!!.getString(MediaMetadataCompat.METADATA_KEY_TITLE))
         assertEquals("2 hours", metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST))
-        assertNull(
-            "Background album art should be omitted",
+        assertNotNull(
+            "Expected the pixel picture of the sound",
             metadata.getBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART),
         )
         assertEquals(
