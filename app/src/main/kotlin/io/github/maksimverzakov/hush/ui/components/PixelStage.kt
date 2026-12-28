@@ -191,8 +191,6 @@ private fun PixelPicture(
     val timerColor = if (isCountingDown) colors.primary else colors.onSurfaceVariant
     val nextTimerColor = colors.onSurfaceVariant.copy(alpha = PREVIEW_ALPHA)
     val surface = remember(grid) { PixelSurface(grid) }
-    // The sound the current swipe started from. Only drawing uses it.
-    val restingAt = remember { intArrayOf(uiState.selectedSound.ordinal) }
 
     Canvas(Modifier.fillMaxSize().testTag("pixel_stage")) {
         val position = soundPosition()
@@ -247,14 +245,10 @@ private fun PixelPicture(
         drawChanging(nameSprites, nameMorphs, grid.name, colors.onSurface.toArgb())
 
         val arrowColor = colors.onSurfaceVariant.toArgb()
-        // The arrow on the side of the swipe stretches outward halfway through and then springs back.
-        if (progress == 0f) restingAt[0] = base
-        val travel = position - restingAt[0]
+        // Both arrows stretch outward halfway through a swipe and then spring back.
         val stretch = (sin(PI * progress) * (PixelArt.next.size - 1)).roundToInt()
-        fun drawArrow(steps: List<Sprite>, area: CellRect, side: Int) {
-            val step = if (travel * side > 0) stretch else 0
-            scene.drawCentered(steps[step], area.copy(left = area.left + side * step), arrowColor)
-        }
+        fun drawArrow(steps: List<Sprite>, area: CellRect, side: Int) =
+            scene.drawCentered(steps[stretch], area.copy(left = area.left + side * stretch), arrowColor)
         drawArrow(PixelArt.previous, grid.previous, side = -1)
         drawArrow(PixelArt.next, grid.next, side = 1)
         scene.drawCentered(
