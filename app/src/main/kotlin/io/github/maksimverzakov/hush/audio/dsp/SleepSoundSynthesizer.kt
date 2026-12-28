@@ -210,11 +210,11 @@ class SleepSoundSynthesizer(
         private const val HALF_PI = PI / 2.0
 
         /**
-         * Fixed output level (-15.6 dB). Puts the loudest sound (Womb) at -29 LUFS, 6 dB below the
-         * EBU R 128 broadcast level, so bedroom volumes are easy to reach.
+         * Fixed output level (-9.6 dB). Puts the loudest sound (Womb) at -23 LUFS, the EBU R 128
+         * broadcast level, so quiet volumes are reachable on a loud Bluetooth speaker.
          * Applied after [softClip], so it changes the level but not the character of a sound.
          */
-        private const val OUTPUT_GAIN = 0.166f
+        private const val OUTPUT_GAIN = 0.331f
 
         /**
          * Computes a smooth cosine fade-out gain in [0f, 1f] for the final
