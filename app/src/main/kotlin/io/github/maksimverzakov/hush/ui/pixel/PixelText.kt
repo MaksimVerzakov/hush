@@ -11,7 +11,7 @@ import kotlin.math.ceil
 /** Turns text in the bundled Jersey 10 pixel font into a [Sprite], one font pixel per grid cell. */
 class PixelText(private val typeface: Typeface) {
 
-    fun render(text: String, scale: Int = 1): Sprite {
+    fun render(text: String): Sprite {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             typeface = this@PixelText.typeface
             textSize = CELLS_PER_EM * OVERSAMPLE
@@ -35,12 +35,11 @@ class PixelText(private val typeface: Typeface) {
 
         val left = lit.minOf { it.first }
         val width = lit.maxOf { it.first } - left + 1
-        val copies = scale * scale
         return Sprite(
-            width = width * scale,
-            height = PixelGrid.NAME_CAP_HEIGHT * scale,
-            xs = IntArray(lit.size * copies) { (lit[it / copies].first - left) * scale + it % copies % scale },
-            ys = IntArray(lit.size * copies) { lit[it / copies].second * scale + it % copies / scale },
+            width = width,
+            height = PixelGrid.NAME_CAP_HEIGHT,
+            xs = IntArray(lit.size) { lit[it].first - left },
+            ys = IntArray(lit.size) { lit[it].second },
         )
     }
 

@@ -34,6 +34,18 @@ class Sprite(val width: Int, val height: Int, val xs: IntArray, val ys: IntArray
         return Sprite(width + shift, height, IntArray(size) { xs[it] + shift }, ys)
     }
 
+    /** The same picture with every cell drawn as a square of [scale] x [scale] cells. */
+    fun enlarged(scale: Int): Sprite {
+        if (scale == 1) return this
+        val copies = scale * scale
+        return Sprite(
+            width = width * scale,
+            height = height * scale,
+            xs = IntArray(size * copies) { xs[it / copies] * scale + it % copies % scale },
+            ys = IntArray(size * copies) { ys[it / copies] * scale + it % copies / scale },
+        )
+    }
+
     companion object {
         fun parse(art: String): Sprite {
             val rows = art.trimIndent().lines()

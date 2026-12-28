@@ -38,7 +38,6 @@ import io.github.maksimverzakov.hush.audio.dsp.SleepSoundSynthesizer
 import io.github.maksimverzakov.hush.audio.timer.SleepTimerEngine
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -78,10 +77,8 @@ class HushPlaybackService : Service() {
     private var isInForeground: Boolean = false
     private var hasPublishedNotification: Boolean = false
 
-    private val audioThreadRunning = AtomicBoolean(false)
-    @Volatile
-    private var immediateSilenceRequested: Boolean = false
-    private var audioThread: Thread? = null
+    /** The latest stretch of playback. After a pause it stays here while its thread fades out. */
+    private var audioSession: AudioSession? = null
 
     private var selectedSound: SoundType = SoundType.WHITE_NOISE
     private var isPlaying: Boolean = false
@@ -349,12 +346,10 @@ class HushPlaybackService : Service() {
         }
 
         isPlaying = true
-        immediateSilenceRequested = false
         timerEngine.onPlaybackStarted()
         synthesizer.setSound(selectedSound)
         synthesizer.setDuckingGain(1f)
         synthesizer.setTimerFadeGain(timerEngine.currentFadeGain())
-        synthesizer.resetEnvelopeForStart()
         synthesizer.setPlaying(true)
 
         acquireWakeLock()
@@ -443,8 +438,8 @@ class HushPlaybackService : Service() {
         if (stopThread) {
             stopAudioThread(immediateSilence = immediateSilence)
         } else {
-            audioThreadRunning.set(false)
-            audioThread = null
+            audioSession?.isRunning = false
+            audioSession = null
         }
         if (abandonFocus) {
             abandonAudioFocus()
@@ -464,36 +459,45 @@ class HushPlaybackService : Service() {
     }
 
     private fun startAudioThread() {
-        if (audioThreadRunning.get()) return
-        audioThreadRunning.set(true)
-
-        val thread = Thread(
+        val previousThread = audioSession?.let { if (it.isRunning) return else it.thread }
+        val session = AudioSession()
+        session.thread = Thread(
             {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-                runAudioLoop()
+                // A quick Play after Pause waits here, so two threads never share the synthesizer.
+                previousThread?.join(AUDIO_THREAD_JOIN_TIMEOUT_MS)
+                if (session.isRunning) {
+                    synthesizer.resetEnvelopeForStart()
+                    runAudioLoop(session)
+                }
             },
             "HushAudioThread",
         )
-        audioThread = thread
-        thread.start()
+        audioSession = session
+        session.thread.start()
     }
 
+    /**
+     * Stops the audio thread. An ordinary pause returns at once and the thread fades out on its own,
+     * because waiting for it here would freeze the screen. While the fade plays, Android's audio
+     * server keeps the CPU awake, so our wake lock can be released right away. With
+     * [immediateSilence] this returns only when the sound is gone.
+     */
     private fun stopAudioThread(immediateSilence: Boolean) {
-        immediateSilenceRequested = immediateSilence
+        val session = audioSession ?: return
+        if (immediateSilence) session.silenceImmediately = true
         synthesizer.setPlaying(false)
-        audioThreadRunning.set(false)
-        val thread = audioThread
-        audioThread = null
-        if (thread != null && thread != Thread.currentThread()) {
-            try {
-                thread.join(AUDIO_THREAD_JOIN_TIMEOUT_MS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
+        session.isRunning = false
+        if (!immediateSilence) return
+        audioSession = null
+        try {
+            session.thread.join(AUDIO_THREAD_JOIN_TIMEOUT_MS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         }
     }
 
-    private fun runAudioLoop() {
+    private fun runAudioLoop(session: AudioSession) {
         val minBufBytes = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_STEREO,
@@ -522,8 +526,8 @@ class HushPlaybackService : Service() {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
         } catch (_: RuntimeException) {
-            if (audioThreadRunning.get()) {
-                mainHandler.post { handleUnexpectedAudioError() }
+            if (session.isRunning) {
+                mainHandler.post { if (audioSession === session) handleUnexpectedAudioError() }
             }
             return
         }
@@ -535,10 +539,10 @@ class HushPlaybackService : Service() {
         try {
             track.setVolume(1f)
             track.play()
-            while (audioThreadRunning.get()) {
+            while (session.isRunning) {
                 if (timerEngine.isExpired()) {
                     synthesizer.setTimerFadeGain(0f)
-                    mainHandler.post { handleTimerExpired() }
+                    mainHandler.post { if (audioSession === session) handleTimerExpired() }
                     break
                 }
 
@@ -547,7 +551,7 @@ class HushPlaybackService : Service() {
 
                 val written = track.write(pcmBuffer, 0, pcmBuffer.size, AudioTrack.WRITE_BLOCKING)
                 if (written < 0) {
-                    if (audioThreadRunning.get()) {
+                    if (session.isRunning) {
                         unexpectedError = true
                     }
                     break
@@ -557,8 +561,8 @@ class HushPlaybackService : Service() {
             if (!unexpectedError) {
                 // Ramp AudioTrack hardware mixer volume smoothly to 0 BEFORE pausing/flushing so the
                 // ~250ms ring buffer is never hard-chopped mid-cycle (eliminates sub-bass click/glitch).
-                val fadeSteps = if (immediateSilenceRequested) NOISY_FADE_STEPS else GRACEFUL_FADE_STEPS
-                val fadeStepMs = if (immediateSilenceRequested) NOISY_FADE_STEP_MS else GRACEFUL_FADE_STEP_MS
+                val fadeSteps = if (session.silenceImmediately) NOISY_FADE_STEPS else GRACEFUL_FADE_STEPS
+                val fadeStepMs = if (session.silenceImmediately) NOISY_FADE_STEP_MS else GRACEFUL_FADE_STEP_MS
                 for (step in 1..fadeSteps) {
                     val gain = (0.5 * (1.0 + cos(PI * step.toDouble() / fadeSteps.toDouble()))).toFloat()
                         .coerceIn(0f, 1f)
@@ -580,7 +584,7 @@ class HushPlaybackService : Service() {
                 track.flush()
             }
         } catch (_: RuntimeException) {
-            if (audioThreadRunning.get()) {
+            if (session.isRunning) {
                 unexpectedError = true
             }
         } finally {
@@ -591,7 +595,7 @@ class HushPlaybackService : Service() {
             }
             track.release()
             if (unexpectedError) {
-                mainHandler.post { handleUnexpectedAudioError() }
+                mainHandler.post { if (audioSession === session) handleUnexpectedAudioError() }
             }
         }
     }
@@ -859,6 +863,17 @@ class HushPlaybackService : Service() {
         if (lock.isHeld) {
             lock.release()
         }
+    }
+
+    /** One stretch of playback on its own thread, from Play until its sound has faded out. */
+    private class AudioSession {
+        lateinit var thread: Thread
+
+        @Volatile
+        var isRunning: Boolean = true
+
+        @Volatile
+        var silenceImmediately: Boolean = false
     }
 
     companion object {

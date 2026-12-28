@@ -57,6 +57,20 @@ class PixelFieldTest {
     }
 
     @Test
+    fun everySound_looksTheSameWhenItsSpaceIsReused() {
+        // Frames in order, a jump back and one far ahead, also while the picture runs out.
+        val times = List(20) { 40.0 + it / 15.0 } + listOf(12.0, 12.05, 3_600.0, 40.0)
+        for (emission in listOf(Emission.Always, Emission.Always.pausedAt(40.5))) for (sound in SoundType.entries) {
+            val reused = space()
+            for (t in times) {
+                val cells = ByteArray(width * height)
+                PixelField.fill(sound, cells, reused, t, emission)
+                assertArrayEquals("$sound at $t", draw(sound, t, emission = emission), cells)
+            }
+        }
+    }
+
+    @Test
     fun wombAndFan_comeFromTheMainCircle() {
         val s = space()
         for (sound in listOf(SoundType.WOMB, SoundType.FAN)) {

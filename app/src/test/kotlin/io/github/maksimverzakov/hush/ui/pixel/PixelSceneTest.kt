@@ -47,6 +47,17 @@ class PixelSceneTest {
     }
 
     @Test
+    fun enlargedChange_startsAndEndsAsTheExactEnlargedSprite() {
+        // Different widths, odd and even, like the sound names.
+        val sprites = listOf(PixelArt.duration("30:00"), PixelArt.duration("∞"), PixelArt.duration("1:00:00"), icons[0])
+        for (scale in 1..2) for (from in sprites) for (to in sprites) {
+            val morph = PixelMorph.centered(from, to, 64, scale)
+            assertEquals(from.enlarged(scale).centeredAt(64).cells(), morph.cells(0f))
+            assertEquals(to.enlarged(scale).centeredAt(64).cells(), morph.cells(1f))
+        }
+    }
+
+    @Test
     fun cheapestMatching_findsTheLowestTotal() {
         val cost = arrayOf(
             doubleArrayOf(4.0, 1.0, 3.0),
