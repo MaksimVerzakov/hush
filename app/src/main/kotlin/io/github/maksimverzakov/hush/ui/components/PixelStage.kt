@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -171,6 +172,11 @@ private fun PixelPicture(
         animationSpec = tween(durationMillis = 320),
         label = "playGlyph",
     )
+    val eyeOpening by animateFloatAsState(
+        targetValue = if (uiState.isVisualBackgroundEnabled) 1f else 0f,
+        animationSpec = tween(durationMillis = 450, easing = LinearEasing),
+        label = "backgroundEye",
+    )
     val pressed by playPress.collectIsPressedAsState()
     val frame by rememberFieldFrame(
         grid = grid,
@@ -252,11 +258,10 @@ private fun PixelPicture(
             scene.drawCentered(steps[stretch], area.copy(left = area.left + side * stretch), arrowColor)
         drawArrow(PixelArt.previous, grid.previous, side = -1)
         drawArrow(PixelArt.next, grid.next, side = 1)
-        scene.drawCentered(
-            if (uiState.isVisualBackgroundEnabled) PixelArt.visualOn else PixelArt.visualOff,
-            grid.visualToggle,
-            (if (uiState.isVisualBackgroundEnabled) colors.primary else colors.onSurfaceVariant).toArgb(),
-        )
+        // The eye closes when the background is turned off.
+        val eye = PixelArt.eye[(eyeOpening * (PixelArt.eye.size - 1)).roundToInt()]
+        scene.clearInside(eye, eye, 0f, grid.visualToggle.copy(top = grid.visualToggle.centerY - eye.height / 2))
+        scene.drawCentered(eye, grid.visualToggle, arrowColor)
 
         val radius = PixelGrid.BUTTON_SIZE / 2 - if (pressed) 1 else 0
         scene.drawDisc(

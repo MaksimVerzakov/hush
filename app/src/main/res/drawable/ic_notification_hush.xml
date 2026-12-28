@@ -4,14 +4,8 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Minimal monochrome crescent + gentle wave for status bar & lock screen -->
+    <!-- The app icon in 2dp cells for the status bar and lock screen -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M14.5,3.2 C10.3,4.2 7.5,8.2 8.2,12.6 C8.9,17 13,20.1 17.5,19.4 C18.5,19.2 19.4,18.9 20.2,18.4 C18.4,20.2 15.8,21.2 13,20.9 C7.9,20.4 4,16 4,10.8 C4,6.3 7.1,2.6 11.4,1.8 C12.5,1.6 13.6,2.1 14.5,3.2 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M15,8.5 C16.3,9.7 16.3,11.7 15,12.9 M17.7,6.4 C20.1,8.7 20.1,12.7 17.7,15"
-        android:strokeWidth="1.8"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+        android:pathData="M6,2h4v2h-4z M4,4h4v2h-4z M14,4h2v2h-2z M2,6h6v2h-6z M2,8h6v2h-6z M18,8h2v2h-2z M2,10h6v2h-6z M14,10h2v2h-2z M2,12h8v2h-8z M2,14h10v2h-10z M2,16h20v2h-20z M4,18h16v2h-16z M6,20h12v2h-12z" />
 </vector>

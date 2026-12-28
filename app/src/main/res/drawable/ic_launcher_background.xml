@@ -4,12 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep midnight slate backdrop -->
+    <!-- Night canvas -->
     <path
         android:fillColor="#0E1116"
-        android:pathData="M0,0 H108 V108 H0 Z" />
-    <!-- Subtle dark tonal aura -->
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Quiet noise: loose cells on the same 3dp grid as the moon -->
     <path
-        android:fillColor="#161C27"
-        android:pathData="M54,18 C73.88,18 90,34.12 90,54 C90,73.88 73.88,90 54,90 C34.12,90 18,73.88 18,54 C18,34.12 34.12,18 54,18 Z" />
+        android:fillColor="#545C6A"
+        android:pathData="M57,0h3v3h-3z M12,3h3v3h-3z M39,12h3v3h-3z M24,18h3v3h-3z M51,18h3v3h-3z M66,18h3v3h-3z M81,18h3v3h-3z M0,24h3v3h-3z M42,24h3v3h-3z M105,24h3v3h-3z M33,27h3v3h-3z M60,30h3v3h-3z M69,30h3v3h-3z M54,33h3v3h-3z M66,36h3v3h-3z M24,39h3v3h-3z M51,39h3v3h-3z M57,39h3v3h-3z M81,39h3v3h-3z M63,42h3v3h-3z M72,42h3v3h-3z M6,45h3v3h-3z M51,45h3v3h-3z M57,45h3v3h-3z M93,45h3v3h-3z M66,48h3v3h-3z M72,48h3v3h-3z M81,48h3v3h-3z M54,51h3v3h-3z M60,51h3v3h-3z M21,54h3v3h-3z M69,54h3v3h-3z M63,57h3v3h-3z M81,57h3v3h-3z M6,63h3v3h-3z M99,63h3v3h-3z M21,66h3v3h-3z M87,69h3v3h-3z M33,75h3v3h-3z M72,75h3v3h-3z M42,81h3v3h-3z M15,84h3v3h-3z M33,84h3v3h-3z M51,84h3v3h-3z M63,84h3v3h-3z M102,84h3v3h-3z M84,87h3v3h-3z M48,93h3v3h-3z M69,96h3v3h-3z M6,99h3v3h-3z M39,105h3v3h-3z" />
 </vector>

@@ -4,14 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Android 13+ Material You themed icon monochrome layer -->
+    <!-- Themed icon: the crescent -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M56.5,33.5 C46.4,35.9 39.6,45.5 41.3,56.1 C43,66.7 52.8,74.1 63.6,72.4 C66,72 68.2,71.2 70.1,70 C65.8,74.3 59.5,76.7 52.8,76 C40.6,74.8 31.2,64.2 31.2,51.7 C31.2,40.9 38.7,32 49,30.1 C51.7,29.6 54.3,30.9 56.5,33.5 Z" />
+        android:pathData="M45,30h6v3h-6z M39,33h9v3h-9z M36,36h9v3h-9z M33,39h12v3h-12z M33,42h12v3h-12z M30,45h15v3h-15z M30,48h15v3h-15z M30,51h15v3h-15z M30,54h18v3h-18z M30,57h21v3h-21z M30,60h24v3h-24z M75,60h3v3h-3z M33,63h27v3h-27z M69,63h6v3h-6z M33,66h42v3h-42z M36,69h36v3h-36z M39,72h30v3h-30z M45,75h18v3h-18z" />
+    <!-- Quiet noise, dimmer -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M58.5,45.5 C62.1,48.6 62.1,54.4 58.5,57.5 M65.5,40.2 C71.6,45.8 71.6,57.2 65.5,62.8"
-        android:strokeWidth="3.6"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+        android:fillColor="#69FFFFFF"
+        android:pathData="M42,24h3v3h-3z M33,27h3v3h-3z M60,30h3v3h-3z M69,30h3v3h-3z M54,33h3v3h-3z M66,36h3v3h-3z M24,39h3v3h-3z M51,39h3v3h-3z M57,39h3v3h-3z M81,39h3v3h-3z M63,42h3v3h-3z M72,42h3v3h-3z M51,45h3v3h-3z M57,45h3v3h-3z M66,48h3v3h-3z M72,48h3v3h-3z M81,48h3v3h-3z M54,51h3v3h-3z M60,51h3v3h-3z M21,54h3v3h-3z M69,54h3v3h-3z M63,57h3v3h-3z M81,57h3v3h-3z M33,75h3v3h-3z M72,75h3v3h-3z M42,81h3v3h-3z M51,84h3v3h-3z" />
 </vector>
