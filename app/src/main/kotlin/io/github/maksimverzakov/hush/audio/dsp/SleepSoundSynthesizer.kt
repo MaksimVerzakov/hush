@@ -146,8 +146,8 @@ class SleepSoundSynthesizer(
                 }
             }
 
-            out[outIndex++] = softClip(left * masterGain)
-            out[outIndex++] = softClip(right * masterGain)
+            out[outIndex++] = softClip(left * masterGain) * OUTPUT_GAIN
+            out[outIndex++] = softClip(right * masterGain) * OUTPUT_GAIN
         }
     }
 
@@ -208,6 +208,13 @@ class SleepSoundSynthesizer(
         private const val PLAY_RAMP_SECONDS = 0.12f
         private const val GAIN_SMOOTH_SECONDS = 0.02f
         private const val HALF_PI = PI / 2.0
+
+        /**
+         * Fixed output level (-9.6 dB). Puts the loudest sound (Womb) at -23 LUFS, the EBU R 128
+         * broadcast level, so quiet volumes are reachable on a loud Bluetooth speaker.
+         * Applied after [softClip], so it changes the level but not the character of a sound.
+         */
+        private const val OUTPUT_GAIN = 0.331f
 
         /**
          * Computes a smooth cosine fade-out gain in [0f, 1f] for the final

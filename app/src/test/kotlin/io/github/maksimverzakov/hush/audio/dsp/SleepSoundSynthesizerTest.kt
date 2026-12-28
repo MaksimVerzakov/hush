@@ -55,11 +55,11 @@ class SleepSoundSynthesizerTest {
             val dcOffset = abs(meanLeft / totalFrames)
             val stereoDiffRms = sqrt(diffChannelEnergy / totalFrames)
 
-            assertTrue("$sound left RMS too quiet: $rmsLeft", rmsLeft > 0.02)
-            assertTrue("$sound right RMS too quiet: $rmsRight", rmsRight > 0.02)
-            assertTrue("$sound RMS too loud/clipped: $rmsLeft", rmsLeft < 0.75)
-            assertTrue("$sound DC offset too high: $dcOffset", dcOffset < 0.02)
-            assertTrue("$sound stereo L/R should be decorrelated", stereoDiffRms > 0.01)
+            assertTrue("$sound left RMS too quiet: $rmsLeft", rmsLeft > 0.0066)
+            assertTrue("$sound right RMS too quiet: $rmsRight", rmsRight > 0.0066)
+            assertTrue("$sound RMS too loud/clipped: $rmsLeft", rmsLeft < 0.25)
+            assertTrue("$sound DC offset too high: $dcOffset", dcOffset < 0.0066)
+            assertTrue("$sound stereo L/R should be decorrelated", stereoDiffRms > 0.0033)
         }
     }
 
@@ -139,7 +139,7 @@ class SleepSoundSynthesizerTest {
         val boundaryJump = abs(firstLeftAfterSwitch - lastLeftBeforeSwitch)
         assertTrue(
             "Boundary jump during crossfade too large ($boundaryJump)",
-            boundaryJump < 0.25f,
+            boundaryJump < 0.083f,
         )
     }
 
@@ -211,7 +211,7 @@ class SleepSoundSynthesizerTest {
         synth.setTimerFadeGain(0f)
         repeat(8) { synth.renderStereo(buf, frames) }
         val fadedRms = measureRms()
-        assertTrue("Expected near-silent output when timer fade gain is 0 (got $fadedRms)", fadedRms < 0.002)
+        assertTrue("Expected near-silent output when timer fade gain is 0 (got $fadedRms)", fadedRms < 0.00066)
     }
 
     @Test
@@ -377,7 +377,7 @@ class SleepSoundSynthesizerTest {
     }
 
     companion object {
-        private const val TARGET_LOUDNESS_DBA = -29.1
+        private const val TARGET_LOUDNESS_DBA = -38.7
         private const val MAX_TARGET_DEVIATION_DB = 1.0
         private const val MAX_CATALOG_SPREAD_DB = 1.5
         private const val MIN_ENERGY_RATIO_ABOVE_100HZ = 0.35
