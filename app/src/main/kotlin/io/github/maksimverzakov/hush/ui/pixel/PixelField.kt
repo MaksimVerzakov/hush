@@ -237,7 +237,8 @@ object PixelField {
      * together, and that is what reads as flight.
      */
     private fun plane(g: Cells, t: Double) {
-        val flown = floor(t * GROUND_SPEED).toInt()
+        // Rounded, so whole steps never land on the edge between two rows.
+        val flown = (t * GROUND_SPEED).roundToInt()
         // Rows of the map count up in the direction of flight.
         fun row(y: Int) = flown - y
         var below = DoubleArray(g.w + 1) { height(it, row(g.h)) }
@@ -311,7 +312,7 @@ object PixelField {
     private val RAIN_SPLASH = doubleArrayOf(6.0, 10.0, 15.0)
 
     /** Cells of ground that pass each second. */
-    private const val GROUND_SPEED = 20.0
+    const val GROUND_SPEED = 15
     private const val COAST = 0.5
     private const val FIELD_WIDTH = 22
     private const val FIELD_HEIGHT = 16

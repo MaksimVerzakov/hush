@@ -351,7 +351,7 @@ private fun rememberMorphs(sprites: List<Sprite>): List<PixelMorph>? {
 }
 
 /**
- * Draws background frames off the main thread, about [FRAME_MS] apart while the picture is moving.
+ * Draws background frames off the main thread, at an even pace while the picture is moving.
  * Once a pause has let it run out, or off screen, it costs nothing. When the phone is set to remove
  * animations it holds still.
  */
@@ -379,27 +379,53 @@ private fun rememberFieldFrame(
     LaunchedEffect(grid, isInspection, lifecycleOwner) {
         if (isInspection) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var due = 0L
+            var last: Pair<Int, Int?>? = null
             while (true) {
-                // Nothing to show: wait for playback, which then starts from an empty picture.
-                if (!active && currentDensity() <= 0f) clock.clear()
-                snapshotFlow { active || currentDensity() > 0f }.first { it }
+                if (!active && currentDensity() <= 0f) {
+                    // Nothing to show: wait for playback, which then starts from an empty picture.
+                    clock.clear()
+                    last = null
+                    snapshotFlow { active || currentDensity() > 0f }.first { it }
+                }
                 val shown = soundsAt(currentPosition())
                 val moving = ValueAnimator.areAnimatorsEnabled()
-                val started = System.nanoTime()
                 val seconds = clock.seconds
                 val emission = if (moving) clock.emission else Emission.Always
-                frame.value = withContext(Dispatchers.Default) { painter.paint(shown, seconds, emission) }
+                val next = withContext(Dispatchers.Default) { painter.paint(shown, seconds, emission) }
                 val changed = snapshotFlow { soundsAt(currentPosition()) != shown || (!moving && !active) }
-                if (moving) {
-                    withTimeoutOrNull(FRAME_MS) { changed.first { it } }
-                    clock.seconds += (System.nanoTime() - started).coerceAtMost(MAX_STEP_NANOS) / 1e9 * currentSpeed
-                } else {
+                if (!moving) {
+                    frame.value = next
                     changed.first { it }
+                    continue
                 }
+                // The frame is ready early and waits for its turn, so painting time never shows as an
+                // uneven step. Other sounds coming into view can't wait.
+                if (shown == last) {
+                    val wait = (due - System.nanoTime()) / 1_000_000
+                    if (wait > 0 && withTimeoutOrNull(wait) { changed.first { it } } != null) {
+                        last = null
+                        continue
+                    }
+                } else {
+                    due = System.nanoTime()
+                }
+                frame.value = next
+                last = shown
+                val step = frameNanos(shown)
+                due = maxOf(due, System.nanoTime() - step) + step
+                clock.seconds += step / 1e9 * currentSpeed
             }
         }
     }
     return frame
+}
+
+/** The ground below the plane moves one whole cell in each frame. Anything else would make it stutter. */
+private fun frameNanos(sounds: Pair<Int, Int?>): Long {
+    val plane = SoundType.PLANE.ordinal
+    val rate = if (sounds.first == plane || sounds.second == plane) PixelField.GROUND_SPEED else FRAME_RATE
+    return 1_000_000_000L / rate
 }
 
 /** Time inside the background picture, and when it was silent. */
@@ -583,8 +609,7 @@ private fun timerText(uiState: HushUiState): String {
 private fun nextTimer(timer: SleepTimerOption): SleepTimerOption =
     SleepTimerOption.entries[(timer.ordinal + 1) % SleepTimerOption.entries.size]
 
-private const val FRAME_MS = 50L
-private const val MAX_STEP_NANOS = 100_000_000L
+private const val FRAME_RATE = 20
 private const val START_SECONDS = 40.0
 private const val FIELD_ALPHA = 0.41f
 private const val PREVIEW_ALPHA = 0.48f

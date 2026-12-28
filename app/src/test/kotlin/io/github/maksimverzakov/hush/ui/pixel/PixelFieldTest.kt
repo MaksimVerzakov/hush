@@ -44,10 +44,16 @@ class PixelFieldTest {
 
     @Test
     fun plane_groundScrollsDownAsOnePiece() {
-        // 20 cells of ground pass each second.
-        val now = draw(SoundType.PLANE, 40.0)
-        val later = draw(SoundType.PLANE, 41.0)
-        assertArrayEquals(now.copyOf((height - 20) * width), later.copyOfRange(20 * width, height * width))
+        // Every frame moves it by exactly one cell, however long it has been flying.
+        val step = 1.0 / PixelField.GROUND_SPEED
+        var t = 40.0
+        var last = draw(SoundType.PLANE, t)
+        repeat(60) {
+            t += step
+            val now = draw(SoundType.PLANE, t)
+            assertArrayEquals(last.copyOf((height - 1) * width), now.copyOfRange(width, height * width))
+            last = now
+        }
     }
 
     @Test
