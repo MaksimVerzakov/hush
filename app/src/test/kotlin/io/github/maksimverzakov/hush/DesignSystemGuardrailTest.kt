@@ -2,14 +2,8 @@ package io.github.maksimverzakov.hush
 
 import androidx.compose.ui.graphics.Color
 import io.github.maksimverzakov.hush.ui.theme.DarkBackground
-import io.github.maksimverzakov.hush.ui.theme.DarkOnPrimary
-import io.github.maksimverzakov.hush.ui.theme.DarkOnPrimaryContainer
-import io.github.maksimverzakov.hush.ui.theme.DarkOnSurface
-import io.github.maksimverzakov.hush.ui.theme.DarkOnSurfaceVariant
-import io.github.maksimverzakov.hush.ui.theme.DarkPrimary
-import io.github.maksimverzakov.hush.ui.theme.DarkPrimaryContainer
-import io.github.maksimverzakov.hush.ui.theme.DarkSurfaceContainer
-import io.github.maksimverzakov.hush.ui.theme.DarkSurfaceContainerHigh
+import io.github.maksimverzakov.hush.ui.theme.DarkInk
+import io.github.maksimverzakov.hush.ui.theme.DarkInkFill
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -37,14 +31,9 @@ class DesignSystemGuardrailTest {
     @Test
     fun darkPaletteMeetsWcagAaContrast() {
         val pairs = listOf(
-            Triple("Dark onSurface on background", DarkBackground, DarkOnSurface),
-            Triple("Dark onSurface on surfaceContainer", DarkSurfaceContainer, DarkOnSurface),
-            Triple("Dark onSurface on surfaceContainerHigh", DarkSurfaceContainerHigh, DarkOnSurface),
-            Triple("Dark onSurfaceVariant on background", DarkBackground, DarkOnSurfaceVariant),
-            Triple("Dark onSurfaceVariant on surfaceContainer", DarkSurfaceContainer, DarkOnSurfaceVariant),
-            Triple("Dark onPrimary on primary", DarkPrimary, DarkOnPrimary),
-            Triple("Dark onPrimaryContainer on primaryContainer", DarkPrimaryContainer, DarkOnPrimaryContainer),
-            Triple("Dark primary on background", DarkBackground, DarkPrimary),
+            Triple("Ink on background", DarkBackground, DarkInk),
+            Triple("Ink on Play/Pause disc", DarkInkFill, DarkInk),
+            Triple("Background on ink", DarkInk, DarkBackground),
         )
 
         for ((label, bg, fg) in pairs) {

@@ -77,6 +77,7 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelMorph
 import io.github.maksimverzakov.hush.ui.pixel.PixelScene
 import io.github.maksimverzakov.hush.ui.pixel.PixelText
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
+import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
@@ -186,10 +187,9 @@ private fun PixelPicture(
     val durations = remember { DurationSprites() }
 
     val colors = MaterialTheme.colorScheme
-    val isCountingDown = uiState.isPlaying && uiState.remainingSeconds != null &&
-        uiState.selectedTimer != SleepTimerOption.ENDLESS
-    val timerColor = if (isCountingDown) colors.primary else colors.onSurfaceVariant
-    val nextTimerColor = colors.onSurfaceVariant.copy(alpha = PREVIEW_ALPHA)
+    // One ink: full strength for what is active or can be tapped, quiet for what is behind or next.
+    val ink = colors.primary
+    val quietInk = ink.copy(alpha = QUIET_INK_ALPHA)
     val surface = remember(grid) { PixelSurface(grid) }
 
     Canvas(Modifier.fillMaxSize().testTag("pixel_stage")) {
@@ -201,7 +201,7 @@ private fun PixelPicture(
         scene.clear()
 
         frame?.let {
-            scene.drawField(it, index, progress, density.value, colors.primary.copy(alpha = FIELD_ALPHA).toArgb())
+            scene.drawField(it, index, progress, density.value, quietInk.toArgb())
         }
 
         fun drawChanging(sprites: List<Sprite>, morphs: List<PixelMorph>?, area: CellRect, color: Int) {
@@ -214,7 +214,7 @@ private fun PixelPicture(
             }
         }
         scene.clearInside(iconSprites[index], iconSprites[(index + 1) % sounds.size], progress, grid.icon)
-        drawChanging(iconSprites, iconMorphs, grid.icon, colors.primary.toArgb())
+        drawChanging(iconSprites, iconMorphs, grid.icon, ink.toArgb())
 
         val timerAt = timerPosition()
         val timerBase = floor(timerAt + SETTLED).toInt()
@@ -238,14 +238,14 @@ private fun PixelPicture(
             scene.drawCentered(
                 durations.sprite(activeTime(step)),
                 grid.timer.copy(top = grid.timer.top + (offset * slotHeight).roundToInt()),
-                lerp(timerColor, nextTimerColor, abs(offset).coerceAtMost(1f)).toArgb(),
+                lerp(ink, quietInk, abs(offset).coerceAtMost(1f)).toArgb(),
                 grid.textScale,
                 density = visible,
             )
         }
-        drawChanging(nameSprites, nameMorphs, grid.name, colors.onSurface.toArgb())
+        drawChanging(nameSprites, nameMorphs, grid.name, ink.toArgb())
 
-        val arrowColor = colors.onSurfaceVariant.toArgb()
+        val arrowColor = ink.toArgb()
         // Both arrows stretch outward halfway through a swipe and then spring back.
         val stretch = (sin(PI * progress) * (PixelArt.next.size - 1)).roundToInt()
         fun drawArrow(steps: List<Sprite>, area: CellRect, side: Int) =
@@ -262,7 +262,7 @@ private fun PixelPicture(
         scene.drawDisc(
             grid.button,
             radius,
-            (if (uiState.isPlaying) colors.primaryContainer else colors.surfaceContainerHigh).toArgb(),
+            colors.primaryContainer.toArgb(),
         )
         // The play mark sits one cell to the right so it looks centred.
         val nudge = if (playing < 0.5f) 1 else 0
@@ -271,7 +271,7 @@ private fun PixelPicture(
             playing,
             left = grid.button.centerX - PixelArt.pause.width / 2 + nudge,
             top = grid.button.centerY - PixelArt.pause.height / 2,
-            color = colors.onPrimaryContainer.toArgb(),
+            color = ink.toArgb(),
             clearEdges = false,
         )
 
@@ -606,8 +606,6 @@ private fun nextTimer(timer: SleepTimerOption): SleepTimerOption =
 
 private const val FRAME_RATE = 20
 private const val START_SECONDS = 40.0
-private const val FIELD_ALPHA = 0.41f
-private const val PREVIEW_ALPHA = 0.48f
 private const val DISSOLVE_MS = 2_600
 private const val FADING_DENSITY = 0.55f
 private const val FADING_SPEED = 0.55
