@@ -2,26 +2,14 @@ package io.github.maksimverzakov.hush.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Always-dark bedside Material 3 palette: low-glare midnight slate + soft moonlit accent
+// One moonlit ink on midnight slate. Everything on screen is this ink at one of three strengths.
 val DarkBackground = Color(0xFF0E1116)
-val DarkSurface = Color(0xFF0E1116)
-val DarkSurfaceContainerLowest = Color(0xFF090B0F)
-val DarkSurfaceContainerLow = Color(0xFF141820)
-val DarkSurfaceContainer = Color(0xFF1A1F29)
-val DarkSurfaceContainerHigh = Color(0xFF222936)
-val DarkSurfaceContainerHighest = Color(0xFF2B3343)
 
-val DarkPrimary = Color(0xFFB8C9E2)
-val DarkOnPrimary = Color(0xFF172233)
-val DarkPrimaryContainer = Color(0xFF263449)
-val DarkOnPrimaryContainer = Color(0xFFDCE7F7)
+/** Full strength: whatever is active or can be tapped. */
+val DarkInk = Color(0xFFB8C9E2)
 
-val DarkSecondary = Color(0xFFC5BEB4)
-val DarkOnSecondary = Color(0xFF2D2923)
-val DarkSecondaryContainer = Color(0xFF34312C)
-val DarkOnSecondaryContainer = Color(0xFFE5DFD6)
+/** About a tenth of the ink on the background: the Play/Pause disc, playing or paused. */
+val DarkInkFill = Color(0xFF1F242B)
 
-val DarkOnSurface = Color(0xFFE3E7EE)
-val DarkOnSurfaceVariant = Color(0xFF9AA3B2)
-val DarkOutline = Color(0xFF5E6778)
-val DarkOutlineVariant = Color(0xFF2B3342)
+/** The quiet strength, for the background animation and the next timer. */
+const val QUIET_INK_ALPHA = 0.41f
