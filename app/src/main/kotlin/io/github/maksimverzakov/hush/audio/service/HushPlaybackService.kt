@@ -27,6 +27,7 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.annotation.VisibleForTesting
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -38,6 +39,7 @@ import io.github.maksimverzakov.hush.audio.dsp.SleepSoundSynthesizer
 import io.github.maksimverzakov.hush.audio.timer.SleepTimerEngine
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
+import io.github.maksimverzakov.hush.ui.theme.DarkBackground
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -67,6 +69,7 @@ class HushPlaybackService : Service() {
     private lateinit var audioManager: AudioManager
     private lateinit var notificationManager: NotificationManager
     private lateinit var mediaSession: MediaSessionCompat
+    private val art = NotificationArt()
     private lateinit var preferences: HushPreferences
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -679,6 +682,7 @@ class HushPlaybackService : Service() {
             .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, timerSubtitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, soundTitle)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, timerSubtitle)
+            .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art.of(selectedSound))
         if (totalDurationMs != null) {
             metadataBuilder.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, totalDurationMs)
         }
@@ -739,6 +743,9 @@ class HushPlaybackService : Service() {
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_hush)
+            .setLargeIcon(art.of(selectedSound))
+            .setColor(DarkBackground.toArgb())
+            .setColorized(true)
             .setContentTitle(soundTitle)
             .setContentText(timerSubtitle)
             .setSubText(getString(R.string.app_name))
