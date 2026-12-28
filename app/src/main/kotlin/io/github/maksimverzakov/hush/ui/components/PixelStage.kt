@@ -97,12 +97,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [soundPosition] is the one number behind every sound change: whole values are the sounds in order
  * (repeating in both directions) and fractions are the way between two of them. Finger, icon, name
  * and background all follow it. [timerPosition] does the same for the sleep timer options.
+ * [areControlsDimmed] takes everything in full ink down to the quiet strength.
  */
 @Composable
 fun PixelStage(
     uiState: HushUiState,
     soundPosition: () -> Float,
     timerPosition: () -> Float,
+    areControlsDimmed: Boolean,
     onSelectSound: (SoundType) -> Unit,
     onSelectTimer: (SleepTimerOption) -> Unit,
     onTogglePlayback: () -> Unit,
@@ -113,7 +115,7 @@ fun PixelStage(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = pixelGrid(constraints) ?: return@BoxWithConstraints
         val playPress = remember { MutableInteractionSource() }
-        PixelPicture(uiState, grid, soundPosition, timerPosition, playPress)
+        PixelPicture(uiState, grid, soundPosition, timerPosition, areControlsDimmed, playPress)
         TouchAreas(
             uiState = uiState,
             grid = grid,
@@ -152,6 +154,7 @@ private fun PixelPicture(
     grid: PixelGrid,
     soundPosition: () -> Float,
     timerPosition: () -> Float,
+    areControlsDimmed: Boolean,
     playPress: MutableInteractionSource,
 ) {
     val sounds = SoundType.entries
@@ -188,6 +191,11 @@ private fun PixelPicture(
         animationSpec = tween(durationMillis = 450, easing = LinearEasing),
         label = "backgroundButton",
     )
+    val dimmed by animateFloatAsState(
+        targetValue = if (areControlsDimmed) 1f else 0f,
+        animationSpec = tween(durationMillis = if (areControlsDimmed) DIM_MS else WAKE_MS),
+        label = "controlsDimmed",
+    )
     val pressed by playPress.collectIsPressedAsState()
     val frame by rememberFieldFrame(
         grid = grid,
@@ -204,8 +212,8 @@ private fun PixelPicture(
 
     val colors = MaterialTheme.colorScheme
     // One ink: full strength for what is active or can be tapped, quiet for what is behind or next.
-    val ink = colors.primary
-    val quietInk = ink.copy(alpha = QUIET_INK_ALPHA)
+    val quietInk = colors.primary.copy(alpha = QUIET_INK_ALPHA)
+    val ink = lerp(colors.primary, quietInk, dimmed)
     val surface = remember(grid) { PixelSurface(grid) }
 
     Canvas(Modifier.fillMaxSize().testTag("pixel_stage")) {
@@ -631,6 +639,8 @@ private fun nextTimer(timer: SleepTimerOption): SleepTimerOption =
 private const val FRAME_RATE = 20
 private const val START_SECONDS = 40.0
 private const val DISSOLVE_MS = 2_600
+private const val DIM_MS = 1_500
+private const val WAKE_MS = 200
 private const val FADING_DENSITY = 0.55f
 private const val FADING_SPEED = 0.55
 private const val SETTLED = 0.002f

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -37,6 +41,7 @@ import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class DragAxis { NONE, HORIZONTAL, VERTICAL }
@@ -92,7 +97,38 @@ fun HushScreen(
         timerPosition.settleOn(uiState.selectedTimer.ordinal, SleepTimerOption.entries.size)
     }
 
-    Box(modifier.fillMaxSize()) {
+    var isTouched by remember { mutableStateOf(false) }
+    // Counted as well, because a quick tap can be over before the screen has seen the finger.
+    var touches by remember { mutableIntStateOf(0) }
+    var areControlsDimmed by remember { mutableStateOf(false) }
+    val canDim = uiState.isPlaying && !isTouched && !isInfoOpen
+    LaunchedEffect(canDim, touches) {
+        areControlsDimmed = false
+        if (canDim) {
+            delay(DIM_DELAY_MS)
+            areControlsDimmed = true
+        }
+    }
+
+    Box(
+        modifier
+            .fillMaxSize()
+            // Only watches, so the touch that brings the controls back also does its normal job.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touches++
+                    isTouched = true
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        isTouched = false
+                    }
+                }
+            },
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -177,6 +213,7 @@ fun HushScreen(
                 uiState = uiState,
                 soundPosition = { soundPosition.value },
                 timerPosition = { timerPosition.value },
+                areControlsDimmed = areControlsDimmed,
                 onSelectSound = onSelectSound,
                 onSelectTimer = onSelectTimer,
                 onTogglePlayback = onTogglePlayback,
@@ -214,6 +251,7 @@ internal fun commitSteps(distancePx: Float, velocityPxPerSec: Float, commitDista
 }
 
 private val SettleSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 150f)
+internal const val DIM_DELAY_MS = 2_000L
 private const val TRAVEL_PER_SOUND = 0.75f
 private const val FLICK_LOOKAHEAD_SEC = 0.12f
 
