@@ -3,7 +3,6 @@ package io.github.maksimverzakov.hush.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,8 +14,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
-import kotlin.math.abs
-import org.junit.Assert.assertTrue
+import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import org.junit.Rule
 import org.junit.Test
@@ -55,8 +53,8 @@ class HushScreenRobolectricTest {
 
         // Active sound (White) flanked circularly by Plane (prev) and Pink (next)
         composeRule.onNodeWithText("White").assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithText("Plane").assertIsDisplayed()
-        composeRule.onNodeWithText("Pink").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Previous sound: Plane").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next sound: Pink").assertIsDisplayed()
 
         // Active timer (∞) with ONLY next option (30:00) below
         composeRule.onNodeWithText("∞").assertIsDisplayed()
@@ -101,6 +99,10 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Pause Pink").assertIsDisplayed()
         controller.emitRemaining(1_799L)
         composeRule.onNodeWithText("29:59").assertIsDisplayed()
+        // The next option is hidden while playing, and swiping still changes the timer
+        composeRule.onNodeWithText("1:00:00").assertDoesNotExist()
+        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.onNodeWithText("1:00:00").assertIsDisplayed()
     }
 
     @Test
@@ -152,7 +154,7 @@ class HushScreenRobolectricTest {
     }
 
     @Test
-    fun horizontalDragMovesTitleRowWhileKeepingSoundIconStationary() {
+    fun heldDragOnlySelectsOnReleaseAndPullingBackCancels() {
         val viewModel = HushViewModel(FakePlaybackController())
 
         composeRule.setContent {
@@ -160,30 +162,37 @@ class HushScreenRobolectricTest {
                 HushRoute(viewModel = viewModel)
             }
         }
+        val surface = composeRule.onNodeWithTag("hush_gesture_surface")
 
-        val initialIconLeft = composeRule.onNodeWithTag("sound_carousel_icon").getBoundsInRoot().left.value
-        val initialTitleLeft = composeRule.onNodeWithTag("sound_carousel_title_row").getBoundsInRoot().left.value
-
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput {
+        // Dragging far enough to switch, but still holding: nothing is selected yet
+        surface.performTouchInput {
             down(center)
-            moveBy(Offset(x = -48f, y = 0f))
-            moveBy(Offset(x = -96f, y = 0f))
+            repeat(8) { moveBy(Offset(x = -60f, y = 0f)) }
         }
-        composeRule.waitForIdle()
+        composeRule.onNodeWithText("White").assertIsSelected()
 
-        val draggedIconLeft = composeRule.onNodeWithTag("sound_carousel_icon").getBoundsInRoot().left.value
-        val draggedTitleLeft = composeRule.onNodeWithTag("sound_carousel_title_row").getBoundsInRoot().left.value
+        // Pulling back to the start before letting go keeps the sound
+        surface.performTouchInput {
+            repeat(8) { moveBy(Offset(x = 60f, y = 0f)) }
+            up()
+        }
+        composeRule.onNodeWithText("White").assertIsSelected()
+    }
 
-        assertTrue(
-            "Expected sound icon to stay stationary during horizontal drag (was $initialIconLeft, now $draggedIconLeft)",
-            abs(draggedIconLeft - initialIconLeft) < 0.5f,
-        )
-        assertTrue(
-            "Expected sound title row to follow horizontal drag (was $initialTitleLeft, now $draggedTitleLeft)",
-            draggedTitleLeft < initialTitleLeft - 5f,
-        )
+    @Test
+    fun soundChangedElsewhere_isShownOnScreen() {
+        val controller = FakePlaybackController()
+        val viewModel = HushViewModel(controller)
 
-        composeRule.onNodeWithTag("hush_gesture_surface").performTouchInput { up() }
+        composeRule.setContent {
+            HushTheme {
+                HushRoute(viewModel = viewModel)
+            }
+        }
+
+        controller.selectSound(SoundType.RAIN)
+        composeRule.onNodeWithText("Rain").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Next sound: Fan").assertIsDisplayed()
     }
 
     @Test
@@ -196,18 +205,16 @@ class HushScreenRobolectricTest {
             }
         }
 
-        // Enabled by default: background canvas rendered and toggle offers to hide it
-        composeRule.onNodeWithTag("acoustic_turbulence_background").assertIsDisplayed()
+        // Enabled by default: toggle offers to hide the background
         composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        // Toggled off: background canvas unmounted and toggle offers to show it again
-        composeRule.onNodeWithTag("acoustic_turbulence_background").assertDoesNotExist()
+        // Toggled off: controls stay on screen and toggle offers to show it again
+        composeRule.onNodeWithTag("pixel_stage").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Show background animation").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
         // Toggled back on
-        composeRule.onNodeWithTag("acoustic_turbulence_background").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Hide background animation").assertIsDisplayed()
     }
 

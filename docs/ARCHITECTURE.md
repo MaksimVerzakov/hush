@@ -33,14 +33,15 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
     │   ├── Color.kt                    # Always-dark bedside low-glare Material 3 palette
     │   ├── Type.kt                     # Material 3 typography scale
     │   └── Theme.kt                    # Always-dark HushTheme
+    ├── pixel/                          # Pure Kotlin except PixelText
+    │   ├── PixelGrid.kt                # The shared cell grid and where every control sits on it
+    │   ├── PixelArt.kt                 # Hand-drawn 1-bit icons, buttons and timer digits
+    │   ├── PixelText.kt                # Sound names in the bundled Jersey 10 font, one font pixel per cell
+    │   ├── PixelMorph.kt               # Moves the cells of one picture into the next by shortest distance
+    │   ├── PixelField.kt               # Generative background, one rule per sound
+    │   └── PixelScene.kt               # Puts background and controls together as ARGB cells
     ├── components/
-    │   ├── AcousticTurbulenceBackground.kt # 18fps single-ink 1-bit Bayer turbulence background canvas
-    │   ├── AcousticTurbulenceField.kt  # Pure-Kotlin procedural turbulence fields for all 8 sounds
-    │   ├── MorphingSoundIcon.kt        # Stationary smart vector stroke-morphing sound icon
-    │   ├── SoundIconGeometry.kt        # Pure-Kotlin 4-stroke geometry, anti-twist matcher & accent trim
-    │   ├── SoundCarousel.kt            # Circular centered sound picker (prev | icon + active | next)
-    │   ├── SleepTimerDisplay.kt        # Borderless digital timer & live countdown + faded next below
-    │   └── PlayPauseButton.kt          # Morphing M3 circle/squircle play button + dim breathing halo
+    │   └── PixelStage.kt               # Draws the scene, paces background frames, touch areas and TalkBack
     ├── HushUiState.kt                  # Immutable UI state + tabular MM:SS / H:MM:SS formatter
     ├── HushViewModel.kt                # UDF state holder combining PlaybackController + local UI state
     └── HushScreen.kt                   # Stateless Compose screen + HushRoute + always-dark @Previews
