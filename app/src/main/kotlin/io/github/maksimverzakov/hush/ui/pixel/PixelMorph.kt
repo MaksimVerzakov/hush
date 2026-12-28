@@ -68,6 +68,26 @@ class PixelMorph private constructor(
             )
         }
 
+        /**
+         * The change between two sprites that are [scale] times enlarged and share the middle column
+         * [centerX]. Routes are chosen at the original size, because the work grows with the cube of
+         * the number of cells: at double size it would take 64 times as long.
+         */
+        fun centered(from: Sprite, to: Sprite, centerX: Int, scale: Int): PixelMorph {
+            val small = between(from.centeredAt(centerX), to.centeredAt(centerX))
+            if (scale == 1) return small
+            val copies = scale * scale
+            val n = small.count * copies
+            // Back to the sprite's own columns first, so both ends match the enlarged sprites exactly.
+            fun columns(xs: IntArray, sprite: Sprite): IntArray {
+                val smallLeft = centerX - sprite.width / 2
+                val left = centerX - sprite.width * scale / 2
+                return IntArray(n) { left + (xs[it / copies] - smallLeft) * scale + it % copies % scale }
+            }
+            fun rows(ys: IntArray) = IntArray(n) { ys[it / copies] * scale + it % copies / scale }
+            return PixelMorph(columns(small.fromX, from), rows(small.fromY), columns(small.toX, to), rows(small.toY))
+        }
+
         /** Hungarian algorithm: the column for each row that gives the lowest total cost. */
         internal fun cheapestMatching(cost: Array<DoubleArray>): IntArray {
             val n = cost.size

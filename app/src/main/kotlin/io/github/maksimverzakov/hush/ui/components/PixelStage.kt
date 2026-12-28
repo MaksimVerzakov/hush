@@ -146,13 +146,14 @@ private fun PixelPicture(
     val sounds = SoundType.entries
     val context = LocalContext.current
     val names = sounds.map { stringResource(it.labelRes) }
-    val nameSprites = remember(names, grid.textScale) {
+    val smallNames = remember(names) {
         val text = PixelText(checkNotNull(ResourcesCompat.getFont(context, R.font.jersey10)))
-        names.map { text.render(it, grid.textScale) }
+        names.map(text::render)
     }
+    val nameSprites = remember(smallNames, grid.textScale) { smallNames.map { it.enlarged(grid.textScale) } }
     val iconSprites = remember { sounds.map(PixelArt::icon) }
-    val iconMorphs = rememberMorphs(iconSprites)
-    val nameMorphs = rememberMorphs(nameSprites)
+    val iconMorphs = rememberMorphs(iconSprites, scale = 1)
+    val nameMorphs = rememberMorphs(smallNames, grid.textScale)
     val playMorph = remember { PixelMorph.between(PixelArt.play, PixelArt.pause) }
 
     // On pause nothing new appears, and what is left keeps moving while it falls apart.
@@ -331,14 +332,14 @@ private class DurationSprites {
         sprites[text] ?: PixelArt.duration(text).also { sprites.put(text, it) }
 }
 
-/** Works out the pixel routes between neighbouring sprites off the main thread. Null until ready. */
+/** Works out the pixel routes between neighbours, drawn [scale] times enlarged, off the main thread. Null until ready. */
 @Composable
-private fun rememberMorphs(sprites: List<Sprite>): List<PixelMorph>? {
-    val morphs by produceState<List<PixelMorph>?>(null, sprites) {
+private fun rememberMorphs(sprites: List<Sprite>, scale: Int): List<PixelMorph>? {
+    val morphs by produceState<List<PixelMorph>?>(null, sprites, scale) {
         value = null
         value = withContext(Dispatchers.Default) {
             sprites.indices.map { i ->
-                PixelMorph.between(sprites[i].centeredAt(MORPH_CENTER), sprites[(i + 1) % sprites.size].centeredAt(MORPH_CENTER))
+                PixelMorph.centered(sprites[i], sprites[(i + 1) % sprites.size], MORPH_CENTER, scale)
             }
         }
     }

@@ -12,8 +12,71 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** The area to draw on, in cells, and the main circle that sounds seem to come from. */
-class FieldSpace(val width: Int, val height: Int, val centerX: Int, val centerY: Int, val radius: Int)
+/**
+ * The area to draw on, in cells, and the main circle that sounds seem to come from. It also keeps what
+ * stays the same from one frame to the next, so use one space from one thread at a time.
+ */
+class FieldSpace(val width: Int, val height: Int, val centerX: Int, val centerY: Int, val radius: Int) {
+    internal val fanArcs by lazy { FanArcs(this) }
+    internal val planeMap by lazy { PlaneMap(width, height) }
+}
+
+/** The cells on the arcs that the fan blades light up, with their distance and angle from the center. */
+internal class FanArcs(space: FieldSpace) {
+    val cells: IntArray
+    val distances: DoubleArray
+    val angles: DoubleArray
+
+    init {
+        val cells = ArrayList<Int>()
+        val distances = ArrayList<Double>()
+        val angles = ArrayList<Double>()
+        for (y in 0 until space.height) for (x in 0 until space.width) {
+            val dx = (x - space.centerX).toDouble()
+            val dy = (y - space.centerY).toDouble()
+            val d = hypot(dx, dy)
+            if (d < space.radius || d.mod(5.0) >= 1) continue
+            cells += y * space.width + x
+            distances += d
+            angles += atan2(dy, dx)
+        }
+        this.cells = cells.toIntArray()
+        this.distances = distances.toDoubleArray()
+        this.angles = angles.toDoubleArray()
+    }
+}
+
+/** The rows of the plane's map that are on screen. Each new frame only has to draw the row that comes in. */
+internal class PlaneMap(private val width: Int, private val height: Int) {
+    private val rows = Array(height) { ByteArray(width) }
+    private val drawn = arrayOfNulls<Int>(height)
+
+    // Heights along the row drawn last, which the next row up needs again.
+    private var heights = DoubleArray(width + 1)
+    private var spare = DoubleArray(width + 1)
+    private var heightsRow: Int? = null
+
+    /** Row [v] of the map, one byte per cell. Asking for rows in rising order is cheapest. */
+    fun row(v: Int): ByteArray {
+        val slot = v.mod(height)
+        val row = rows[slot]
+        if (drawn[slot] == v) return row
+        if (heightsRow != v - 1) measure(v - 1)
+        val below = heights
+        measure(v)
+        for (x in 0 until width) {
+            row[x] = if (PixelField.ground(x, v, heights[x], heights[x + 1], below[x])) 1 else 0
+        }
+        drawn[slot] = v
+        return row
+    }
+
+    private fun measure(v: Int) {
+        heights = spare.also { spare = heights }
+        for (x in 0..width) heights[x] = PixelField.height(x, v)
+        heightsRow = v
+    }
+}
 
 /**
  * Remembers when playback was silent. Nothing new appears in a silent stretch, while everything that
@@ -64,7 +127,7 @@ object PixelField {
         }
     }
 
-    private class Cells(val out: ByteArray, space: FieldSpace, val emission: Emission) {
+    private class Cells(val out: ByteArray, val space: FieldSpace, val emission: Emission) {
         val w = space.width
         val h = space.height
         val centerX = space.centerX
@@ -196,13 +259,13 @@ object PixelField {
 
     /** Four curved blades sweep around the main circle. */
     private fun fan(g: Cells, t: Double) {
-        for (y in 0 until g.h) for (x in 0 until g.w) {
-            val dx = (x - g.centerX).toDouble()
-            val dy = (y - g.centerY).toDouble()
-            val d = hypot(dx, dy)
-            if (d < g.radius || d.mod(5.0) >= 1 || !g.reached(d - g.radius, t)) continue
-            val blade = (atan2(dy, dx) - t * 0.9 + d * 0.011).mod(PI / 2) / (PI / 2)
-            if (blade < 0.2 || (blade < 0.42 && (x + y) and 1 == 0)) g.plot(x, y)
+        val arcs = g.space.fanArcs
+        for (i in arcs.cells.indices) {
+            val d = arcs.distances[i]
+            if (!g.reached(d - g.radius, t)) continue
+            val blade = (arcs.angles[i] - t * 0.9 + d * 0.011).mod(PI / 2) / (PI / 2)
+            val cell = arcs.cells[i]
+            if (blade < 0.2 || (blade < 0.42 && (cell % g.w + cell / g.w) and 1 == 0)) g.out[cell] = 1
         }
     }
 
@@ -240,25 +303,18 @@ object PixelField {
         // Rounded, so whole steps never land on the edge between two rows.
         val flown = (t * GROUND_SPEED).roundToInt()
         // Rows of the map count up in the direction of flight.
-        fun row(y: Int) = flown - y
-        var below = DoubleArray(g.w + 1) { height(it, row(g.h)) }
-        var here = DoubleArray(g.w + 1)
         for (y in g.h - 1 downTo 0) {
-            val v = row(y)
-            for (x in 0..g.w) here[x] = height(x, v)
-            if (g.reached(y.toDouble(), t)) {
-                for (x in 0 until g.w) if (ground(x, v, here[x], here[x + 1], below[x])) g.plot(x, y)
-            }
-            below = here.also { here = below }
+            val row = g.space.planeMap.row(flown - y)
+            if (g.reached(y.toDouble(), t)) row.copyInto(g.out, y * g.w)
         }
     }
 
     /** Height of the land. The coast is at [COAST], so everything lower is sea. */
-    private fun height(x: Int, v: Int) =
+    internal fun height(x: Int, v: Int) =
         noise(x / 46.0, v / 46.0 + 500) * 0.72 + noise(x / 15.0 + 90, v / 15.0) * 0.28
 
     /** Whether the map is lit at ([x], [v]), given the height there and at two neighbours. */
-    private fun ground(x: Int, v: Int, here: Double, right: Double, below: Double): Boolean {
+    internal fun ground(x: Int, v: Int, here: Double, right: Double, below: Double): Boolean {
         fun crosses(level: Double) = (here > level) != (right > level) || (here > level) != (below > level)
         if (crosses(COAST)) return true
         if (here < COAST) {
