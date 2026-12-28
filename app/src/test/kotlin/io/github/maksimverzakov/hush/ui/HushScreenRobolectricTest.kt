@@ -247,7 +247,7 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("How it works").performClick()
         composeRule.onNodeWithText("Swipe left or right to change the sound").assertIsDisplayed()
         composeRule.onNodeWithText("Swipe up or down to set the timer").assertIsDisplayed()
-        composeRule.onNodeWithText("Tap this picture to turn the background on or off").assertIsDisplayed()
+        composeRule.onNodeWithText("Tap the picture in the corner to turn the background on or off").assertIsDisplayed()
         // The main screen is out of reach while it is covered
         composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
         composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
