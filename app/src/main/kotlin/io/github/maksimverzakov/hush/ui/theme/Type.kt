@@ -33,6 +33,13 @@ val HushTypography = Typography(
         lineHeight = 30.sp,
         letterSpacing = 0.sp,
     ),
+    bodyLarge = TextStyle(
+        fontFamily = Jersey,
+        fontWeight = FontWeight.Normal,
+        fontSize = 20.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
+    ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
