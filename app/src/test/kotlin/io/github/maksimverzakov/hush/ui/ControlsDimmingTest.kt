@@ -48,6 +48,8 @@ class ControlsDimmingTest {
     @Test
     fun playingDimsTheControlsAndPausingFromThereTakesOneTap() {
         composeRule.onNodeWithContentDescription("Play White").performClick()
+        advance(DIM_DELAY_MS - 500)
+        assertTrue(isAnythingInFullInk())
         advance(DIMMED_AFTER_MS)
         assertFalse(isAnythingInFullInk())
 
@@ -71,6 +73,8 @@ class ControlsDimmingTest {
         assertTrue("A finger on the screen keeps them lit", isAnythingInFullInk())
 
         surface.performTouchInput { up() }
+        advance(DIM_DELAY_MS - 500)
+        assertTrue(isAnythingInFullInk())
         advance(DIMMED_AFTER_MS)
         assertFalse(isAnythingInFullInk())
     }
@@ -96,7 +100,7 @@ class ControlsDimmingTest {
     private companion object {
         const val STEP_MS = 100L
 
-        /** The fade out and a bit more. */
-        const val DIMMED_AFTER_MS = 2_000L
+        /** The wait, the fade out and a bit more. */
+        const val DIMMED_AFTER_MS = DIM_DELAY_MS + 2_000
     }
 }
