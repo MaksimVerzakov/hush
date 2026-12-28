@@ -96,6 +96,15 @@ class PixelSceneTest {
         }
     }
 
+    @Test
+    fun mainCircle_isInTheMiddleOfTheScreen() {
+        for (fontScale in listOf(1f, 2f)) {
+            val grid = PixelGrid.create(1080, 2424, 2.625f, fontScale, insetTopPx = 130, insetBottomPx = 63)
+            assertEquals(grid.rows / 2, grid.main.centerY)
+            assertEquals(grid.cols / 2, grid.main.centerX)
+        }
+    }
+
     private fun overlap(a: CellRect, b: CellRect) = a.left < b.left + b.width && b.left < a.left + a.width &&
         a.top < b.top + b.height && b.top < a.top + a.height
 

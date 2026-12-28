@@ -77,7 +77,12 @@ data class PixelGrid(
             // Short windows (landscape phones) put the button beside the main circle instead of below it.
             val sideBySide = bottom - top < stacked
             val centerX = if (sideBySide) left + (right - left) * 2 / 5 else (left + right) / 2
-            val mainTop = (top + bottom - (if (sideBySide) radius * 2 else stacked)) / 2
+            val mainTop = if (sideBySide) {
+                (top + bottom) / 2 - radius
+            } else {
+                // The main circle sits in the middle of the screen, or higher if the button needs the room.
+                min(rows / 2 - radius, bottom - stacked).coerceAtLeast(top)
+            }
             val main = CellRect(centerX - radius, mainTop, radius * 2, radius * 2)
             val start = main.centerY - textBlock / 2
 
