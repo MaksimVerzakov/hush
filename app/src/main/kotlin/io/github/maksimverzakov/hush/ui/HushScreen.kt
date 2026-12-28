@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -92,7 +95,27 @@ fun HushScreen(
         timerPosition.settleOn(uiState.selectedTimer.ordinal, SleepTimerOption.entries.size)
     }
 
-    Box(modifier.fillMaxSize()) {
+    var isTouched by remember { mutableStateOf(false) }
+    val areControlsDimmed = uiState.isPlaying && !isTouched && !isInfoOpen
+
+    Box(
+        modifier
+            .fillMaxSize()
+            // Only watches, so the touch that brings the controls back also does its normal job.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    isTouched = true
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        isTouched = false
+                    }
+                }
+            },
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -177,6 +200,7 @@ fun HushScreen(
                 uiState = uiState,
                 soundPosition = { soundPosition.value },
                 timerPosition = { timerPosition.value },
+                areControlsDimmed = areControlsDimmed,
                 onSelectSound = onSelectSound,
                 onSelectTimer = onSelectTimer,
                 onTogglePlayback = onTogglePlayback,
