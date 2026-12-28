@@ -7,5 +7,5 @@
     <!-- Pixel crescent: 3dp cells inside the 66dp safe zone -->
     <path
         android:fillColor="#B8C9E2"
-        android:pathData="M45,30h6v3h-6z M39,33h9v3h-9z M36,36h9v3h-9z M33,39h12v3h-12z M33,42h12v3h-12z M30,45h15v3h-15z M30,48h15v3h-15z M30,51h15v3h-15z M30,54h18v3h-18z M30,57h21v3h-21z M30,60h24v3h-24z M75,60h3v3h-3z M33,63h27v3h-27z M69,63h6v3h-6z M33,66h42v3h-42z M36,69h36v3h-36z M39,72h30v3h-30z M45,75h18v3h-18z" />
+        android:pathData="M45,30h6v3h-6z M39,33h9v3h-9z M36,36h9v3h-9z M33,39h12v3h-12z M33,42h12v3h-12z M30,45h15v3h-15z M30,48h15v3h-15z M30,51h15v3h-15z M30,54h18v3h-18z M30,57h21v3h-21z M75,57h3v3h-3z M30,60h24v3h-24z M72,60h6v3h-6z M33,63h42v3h-42z M33,66h42v3h-42z M36,69h36v3h-36z M39,72h30v3h-30z M45,75h18v3h-18z" />
 </vector>
