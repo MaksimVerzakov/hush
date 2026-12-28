@@ -52,6 +52,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -130,8 +133,17 @@ private fun InfoText(grid: PixelGrid) {
             Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
             Tip(PixelArt.moon.last(), R.string.info_background, grid)
             Spacer(Modifier.height(32.dp))
-            Link(R.string.info_website, stringResource(R.string.link_website))
-            Link(R.string.info_support, stringResource(R.string.link_support))
+            val maker = stringResource(R.string.maker)
+            Link(stringResource(R.string.info_website, maker), underlined = maker, stringResource(R.string.link_website))
+            Text(
+                text = stringResource(R.string.info_motto),
+                style = MaterialTheme.typography.titleLarge,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(24.dp))
+            val support = stringResource(R.string.info_support, maker)
+            Link(support, underlined = support, stringResource(R.string.link_support))
         }
     }
 }
@@ -152,8 +164,9 @@ private fun Tip(sprite: Sprite, text: Int, grid: PixelGrid) {
     }
 }
 
+/** A line that opens [url]. All of it can be tapped, and [underlined] is the part that looks like a link. */
 @Composable
-private fun Link(text: Int, url: String) {
+private fun Link(text: String, underlined: String, url: String) {
     val uriHandler = LocalUriHandler.current
     Box(
         modifier = Modifier
@@ -168,10 +181,13 @@ private fun Link(text: Int, url: String) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
-            text = stringResource(text),
+            text = buildAnnotatedString {
+                append(text)
+                val start = text.indexOf(underlined)
+                addStyle(SpanStyle(textDecoration = TextDecoration.Underline), start, start + underlined.length)
+            },
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            textDecoration = TextDecoration.Underline,
         )
     }
 }

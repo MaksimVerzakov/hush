@@ -252,8 +252,9 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
         composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
 
-        composeRule.onNodeWithText("Built by Punk Tactics").performClick()
-        composeRule.onNodeWithText("Support Hush").performClick()
+        composeRule.onNodeWithText("Brought to you by Punk Tactiq").performClick()
+        composeRule.onNodeWithText("Do good.\nThrow it in the water.").assertIsDisplayed()
+        composeRule.onNodeWithText("Support Punk Tactiq").performClick()
         assertEquals(2, opened.distinct().size)
         assertTrue(opened.all { it.startsWith("https://") })
 
