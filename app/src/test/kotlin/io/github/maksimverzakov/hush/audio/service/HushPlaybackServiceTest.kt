@@ -563,6 +563,34 @@ class HushPlaybackServiceTest {
     }
 
     @Test
+    fun quickPauseAndPlayKeepsPlayingOnOneAudioThread() {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        val service = controller.get()
+        val play = HushPlaybackService.createPlayIntent(context, SoundType.RAIN, SleepTimerOption.ENDLESS)
+
+        service.onStartCommand(play, 0, 1)
+        repeat(3) {
+            service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 2)
+            assertFalse(PlaybackRepository.snapshot.value.isPlaying)
+            service.onStartCommand(play, 0, 3)
+            assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+        }
+
+        // The paused threads fade out and end by themselves. Only the last one goes on.
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (audioThreads().size > 1 && System.nanoTime() < deadline) Thread.sleep(20)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, audioThreads().size)
+        assertTrue(PlaybackRepository.snapshot.value.isPlaying)
+
+        service.onStartCommand(Intent(context, HushPlaybackService::class.java).setAction(HushPlaybackService.ACTION_STOP), 0, 4)
+        assertEquals("Stop returns only when the sound is gone", 0, audioThreads().size)
+    }
+
+    private fun audioThreads() = Thread.getAllStackTraces().keys.filter { it.name == "HushAudioThread" && it.isAlive }
+
+    @Test
     fun timerExpiryStopsPlaybackClearsSavedRemainingAndStopsService() {
         val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
         serviceController = controller
