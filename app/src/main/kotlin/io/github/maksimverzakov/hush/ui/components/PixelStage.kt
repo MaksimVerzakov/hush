@@ -77,9 +77,11 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelMorph
 import io.github.maksimverzakov.hush.ui.pixel.PixelScene
 import io.github.maksimverzakov.hush.ui.pixel.PixelText
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -189,6 +191,8 @@ private fun PixelPicture(
     val timerColor = if (isCountingDown) colors.primary else colors.onSurfaceVariant
     val nextTimerColor = colors.onSurfaceVariant.copy(alpha = PREVIEW_ALPHA)
     val surface = remember(grid) { PixelSurface(grid) }
+    // The sound the current swipe started from. Only drawing uses it.
+    val restingAt = remember { intArrayOf(uiState.selectedSound.ordinal) }
 
     Canvas(Modifier.fillMaxSize().testTag("pixel_stage")) {
         val position = soundPosition()
@@ -243,8 +247,16 @@ private fun PixelPicture(
         drawChanging(nameSprites, nameMorphs, grid.name, colors.onSurface.toArgb())
 
         val arrowColor = colors.onSurfaceVariant.toArgb()
-        scene.drawCentered(PixelArt.previous, grid.previous, arrowColor)
-        scene.drawCentered(PixelArt.next, grid.next, arrowColor)
+        // The arrow on the side of the swipe stretches outward halfway through and then springs back.
+        if (progress == 0f) restingAt[0] = base
+        val travel = position - restingAt[0]
+        val stretch = (sin(PI * progress) * (PixelArt.next.size - 1)).roundToInt()
+        fun drawArrow(steps: List<Sprite>, area: CellRect, side: Int) {
+            val step = if (travel * side > 0) stretch else 0
+            scene.drawCentered(steps[step], area.copy(left = area.left + side * step), arrowColor)
+        }
+        drawArrow(PixelArt.previous, grid.previous, side = -1)
+        drawArrow(PixelArt.next, grid.next, side = 1)
         scene.drawCentered(
             if (uiState.isVisualBackgroundEnabled) PixelArt.visualOn else PixelArt.visualOff,
             grid.visualToggle,

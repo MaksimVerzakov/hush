@@ -116,6 +116,18 @@ class PixelSceneTest {
     }
 
     @Test
+    fun arrows_growAsTheyStretch_andMirrorEachOther() {
+        for (arrows in listOf(PixelArt.previous, PixelArt.next)) {
+            assertEquals(arrows.sortedBy { it.height }, arrows)
+            assertEquals(arrows.size, arrows.map { it.height }.distinct().size)
+        }
+        PixelArt.previous.zip(PixelArt.next).forEach { (left, right) ->
+            val mirrored = right.xs.indices.map { right.width - 1 - right.xs[it] to right.ys[it] }.toSet()
+            assertEquals(left.xs.indices.map { left.xs[it] to left.ys[it] }.toSet(), mirrored)
+        }
+    }
+
+    @Test
     fun sprite_fallsApartCellByCell() {
         val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
         val time = PixelArt.duration("8:00:00")

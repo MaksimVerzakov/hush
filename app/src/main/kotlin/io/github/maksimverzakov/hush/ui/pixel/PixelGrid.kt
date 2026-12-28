@@ -21,7 +21,7 @@ data class PixelGrid(
     val rows: Int,
     /** Whole-number enlargement of text for people who use a large system font. */
     val textScale: Int,
-    /** The square around the main circle, which holds the icon, name and timer. The background stays out of it. */
+    /** The square around the main circle, which holds the icon, name and timer. It is not drawn: Womb and Fan start from it. */
     val main: CellRect,
     val icon: CellRect,
     val name: CellRect,

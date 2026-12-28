@@ -78,10 +78,6 @@ object PixelField {
             if (x in 0 until w && y in 0 until h) out[y * w + x] = 1
         }
 
-        fun clear(x: Int, y: Int) {
-            if (x in 0 until w && y in 0 until h) out[y * w + x] = 0
-        }
-
         fun square(x: Double, y: Double, size: Int) {
             val left = (x - size / 2.0).roundToInt()
             val top = (y - size / 2.0).roundToInt()
@@ -236,51 +232,56 @@ object PixelField {
     }
 
     /**
-     * Seen from above, like the icon: the plane heads up the screen, clouds slide past below it at
-     * three heights and thin air streams by.
+     * Seen from above, like the icon and like old flying games: the plane stays put while one solid
+     * map of coast, woods, fields and sea scrolls down below it. Everything on the ground moves
+     * together, and that is what reads as flight.
      */
     private fun plane(g: Cells, t: Double) {
-        val clouds = (g.w * g.h / 1900).coerceIn(6, 30)
-        // Farthest first, because nearer clouds hide what is behind them.
-        for (i in (0 until clouds).sortedBy { it % 3 }) {
-            val height = i % 3
-            val size = CLOUD_SIZE[height]
-            val travel = g.h + size * 5
-            val period = travel / CLOUD_SPEED[height]
-            // Golden-ratio spacing keeps clouds from bunching up.
-            val local = t + (i * 0.618034).mod(1.0) * period
-            val n = floor(local / period).toInt()
-            val age = local - n * period
-            if (!g.emission.includes(t - age)) continue
-            cloud(g, (hash(i, n, 21) * g.w).toDouble(), age * CLOUD_SPEED[height] - size * 2.5, size, seed = i * 64 + n)
-        }
-        for (i in 0 until g.w / 4) {
-            val period = (g.h + 30) / AIR_SPEED
-            val local = t + hash(i, 4, 0) * period
-            val n = floor(local / period).toInt()
-            val age = local - n * period
-            if (!g.emission.includes(t - age)) continue
-            val x = (hash(i, n, 22) * g.w).toInt()
-            val length = 5 + (hash(i, n, 23) * 9).toInt()
-            for (k in 0 until length) g.plot(x, (age * AIR_SPEED).toInt() - k)
+        val flown = floor(t * GROUND_SPEED).toInt()
+        // Rows of the map count up in the direction of flight.
+        fun row(y: Int) = flown - y
+        var below = DoubleArray(g.w + 1) { height(it, row(g.h)) }
+        var here = DoubleArray(g.w + 1)
+        for (y in g.h - 1 downTo 0) {
+            val v = row(y)
+            for (x in 0..g.w) here[x] = height(x, v)
+            if (g.reached(y.toDouble(), t)) {
+                for (x in 0 until g.w) if (ground(x, v, here[x], here[x + 1], below[x])) g.plot(x, y)
+            }
+            below = here.also { here = below }
         }
     }
 
-    /** A few overlapping puffs, drawn as one outline with a light speckle on its lower side. */
-    private fun cloud(g: Cells, x: Double, y: Double, size: Double, seed: Int) {
-        val puffs = 4
-        val px = DoubleArray(puffs) { x + (it - 1.5) * size * 0.85 + (hash(seed, it, 31) - 0.5) * size * 0.4 }
-        val py = DoubleArray(puffs) { y + (hash(seed, it, 32) - 0.5) * size * 0.9 }
-        val pr = DoubleArray(puffs) { size * (if (it == 1 || it == 2) 0.95 else 0.6) + hash(seed, it, 33) * size * 0.25 }
-        for (cy in floor(y - size * 1.8).toInt()..(y + size * 1.8).toInt()) {
-            for (cx in floor(x - size * 2.8).toInt()..(x + size * 2.8).toInt()) {
-                var depth = Double.NEGATIVE_INFINITY
-                for (k in 0 until puffs) depth = max(depth, pr[k] - hypot(cx - px[k], cy - py[k]))
-                if (depth < 0) continue
-                val shade = cy > y && (cx + cy) and 1 == 0 && hash(cx - x.toInt(), cy - y.toInt(), seed) < 0.35f
-                if (depth < 1 || shade) g.plot(cx, cy) else g.clear(cx, cy)
-            }
+    /** Height of the land. The coast is at [COAST], so everything lower is sea. */
+    private fun height(x: Int, v: Int) =
+        noise(x / 46.0, v / 46.0 + 500) * 0.72 + noise(x / 15.0 + 90, v / 15.0) * 0.28
+
+    /** Whether the map is lit at ([x], [v]), given the height there and at two neighbours. */
+    private fun ground(x: Int, v: Int, here: Double, right: Double, below: Double): Boolean {
+        fun crosses(level: Double) = (here > level) != (right > level) || (here > level) != (below > level)
+        if (crosses(COAST)) return true
+        if (here < COAST) {
+            // Broken surf along the shore, then short waves out at sea.
+            if (here > COAST - 0.07) return crosses(COAST - 0.045) && hash(x / 3, v / 3, 41) < 0.5f
+            val wave = hash(x.floorDiv(12), v.floorDiv(7), 42)
+            return wave < 0.22f && v.mod(7) == (wave * 30).toInt() && x.mod(12) in 2..4
         }
+        if (here < COAST + 0.05) return false
+        // Fields are ploughed plots with an empty border, woods are loose clumps of round trees.
+        val plot = hash(x.floorDiv(FIELD_WIDTH), v.floorDiv(FIELD_HEIGHT), 43)
+        if (plot < 0.3f) {
+            val fx = x.mod(FIELD_WIDTH)
+            val fy = v.mod(FIELD_HEIGHT)
+            if (fx < 2 || fy < 2) return false
+            return if (plot < 0.15f) fx % 4 == 2 && fy % 2 == 0 else fy % 4 == 2 && fx % 2 == 0
+        }
+        val tx = x.floorDiv(TREE_SIZE)
+        val tv = v.floorDiv(TREE_SIZE)
+        if (noise(tx / 5.0 + 30, tv / 5.0) < 0.5 || hash(tx, tv, 44) > 0.55f) return false
+        // A ring of four cells around an empty middle.
+        val dx = x.mod(TREE_SIZE)
+        val dy = v.mod(TREE_SIZE)
+        return (dx == 1 && dy != 1 || dy == 1 && dx != 1) && dx < 3 && dy < 3
     }
 
     /** Repeatable random number in 0..1 for a cell. */
@@ -308,7 +309,11 @@ object PixelField {
     private val RAIN_GROUND = doubleArrayOf(0.72, 0.85, 0.97)
     private val RAIN_LENGTH = intArrayOf(3, 5, 8)
     private val RAIN_SPLASH = doubleArrayOf(6.0, 10.0, 15.0)
-    private val CLOUD_SIZE = doubleArrayOf(4.0, 7.0, 12.0)
-    private val CLOUD_SPEED = doubleArrayOf(9.0, 16.0, 28.0)
-    private const val AIR_SPEED = 95.0
+
+    /** Cells of ground that pass each second. */
+    private const val GROUND_SPEED = 20.0
+    private const val COAST = 0.5
+    private const val FIELD_WIDTH = 22
+    private const val FIELD_HEIGHT = 16
+    private const val TREE_SIZE = 5
 }

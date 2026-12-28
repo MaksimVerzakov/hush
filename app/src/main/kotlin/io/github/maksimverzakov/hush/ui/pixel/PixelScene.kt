@@ -28,9 +28,7 @@ class PixelScene(val grid: PixelGrid) {
         val edge = progress * 1.5f - 0.25f
         val cols = grid.cols
         val rows = grid.rows
-        val radius = grid.main.width / 2f
         for (y in 0 until rows) {
-            val dy = y + 0.5f - grid.main.centerY
             for (x in 0 until cols) {
                 val i = y * cols + x
                 val swapped = progress > 0f &&
@@ -38,7 +36,6 @@ class PixelScene(val grid: PixelGrid) {
                 val cells = (if (swapped) second else first) ?: continue
                 if (cells[i].toInt() == 0) continue
                 if (density < 1f && PixelField.hash(x, y, 12) >= density) continue
-                if (hypot(x + 0.5f - grid.main.centerX, dy) < radius) continue
                 argb[i] = ink
             }
         }

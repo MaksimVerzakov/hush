@@ -30,6 +30,8 @@ class Sprite(val width: Int, val height: Int, val xs: IntArray, val ys: IntArray
 
 /** Every hand-drawn picture in the app. Icons are 24x24 with two-pixel lines. */
 object PixelArt {
+    private const val ARROW_STEPS = 3
+
     fun icon(sound: SoundType): Sprite = when (sound) {
         SoundType.WHITE_NOISE -> white
         SoundType.PINK_NOISE -> pink
@@ -303,27 +305,19 @@ object PixelArt {
         """,
     )
 
-    val previous = Sprite.parse(
-        """
-        ..##
-        .##.
-        ##..
-        ##..
-        .##.
-        ..##
-        """,
-    )
+    /** Arrows at rest and at each step of the stretch they do during a swipe. */
+    val previous = List(ARROW_STEPS) { arrow(it, pointsLeft = true) }
+    val next = List(ARROW_STEPS) { arrow(it, pointsLeft = false) }
 
-    val next = Sprite.parse(
-        """
-        ##..
-        .##.
-        ..##
-        ..##
-        .##.
-        ##..
-        """,
-    )
+    private fun arrow(stretch: Int, pointsLeft: Boolean): Sprite {
+        val half = 3 + stretch
+        val rows = (0 until half * 2).map { y ->
+            val indent = minOf(y, half * 2 - 1 - y)
+            val row = ".".repeat(indent) + "##" + ".".repeat(half - 1 - indent)
+            if (pointsLeft) row.reversed() else row
+        }
+        return Sprite.parse(rows.joinToString("\n"))
+    }
 
     val visualOn = Sprite.parse(
         """

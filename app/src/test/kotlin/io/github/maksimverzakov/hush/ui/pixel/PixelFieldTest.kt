@@ -43,6 +43,14 @@ class PixelFieldTest {
     }
 
     @Test
+    fun plane_groundScrollsDownAsOnePiece() {
+        // 20 cells of ground pass each second.
+        val now = draw(SoundType.PLANE, 40.0)
+        val later = draw(SoundType.PLANE, 41.0)
+        assertArrayEquals(now.copyOf((height - 20) * width), later.copyOfRange(20 * width, height * width))
+    }
+
+    @Test
     fun wombAndFan_comeFromTheMainCircle() {
         val s = space()
         for (sound in listOf(SoundType.WOMB, SoundType.FAN)) {
