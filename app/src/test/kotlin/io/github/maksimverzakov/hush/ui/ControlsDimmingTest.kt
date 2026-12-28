@@ -89,8 +89,12 @@ class ControlsDimmingTest {
         assertTrue(isAnythingInFullInk())
     }
 
+    /** In small steps, because a touch only reaches the screen's state once the main thread has been idle. */
     private fun advance(millis: Long) {
-        composeRule.mainClock.advanceTimeBy(millis)
+        repeat((millis / STEP_MS).toInt()) {
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(STEP_MS)
+        }
         composeRule.waitForIdle()
     }
 
@@ -104,6 +108,8 @@ class ControlsDimmingTest {
     }
 
     private companion object {
+        const val STEP_MS = 100L
+
         /** The wait, the slow change and a bit more. */
         const val DIMMED_AFTER_MS = DIM_DELAY_MS + 2_000
     }
