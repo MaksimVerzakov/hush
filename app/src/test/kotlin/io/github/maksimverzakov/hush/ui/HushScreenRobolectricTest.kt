@@ -22,7 +22,6 @@ import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -252,11 +251,18 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
         composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
 
-        composeRule.onNodeWithText("Brought to you by Punk Tactiq").performClick()
+        composeRule.onNodeWithText("Brought to you by Punk Tactics").performClick()
         composeRule.onNodeWithText("Do good.\nThrow it in the water.").assertIsDisplayed()
-        composeRule.onNodeWithText("Support Punk Tactiq").performClick()
-        assertEquals(2, opened.distinct().size)
-        assertTrue(opened.all { it.startsWith("https://") })
+        composeRule.onNodeWithText("Support Punk Tactics").performClick()
+        composeRule.onNodeWithText("Privacy policy").performClick()
+        assertEquals(
+            listOf(
+                "https://punk-tactics.github.io/hush.html",
+                "https://ko-fi.com/T0G12D9ZK5",
+                "https://github.com/Punk-Tactics/hush/blob/main/docs/PRIVACY_POLICY.md",
+            ),
+            opened,
+        )
 
         composeRule.onNodeWithContentDescription("Close").performClick()
         composeRule.onNodeWithTag("info_page").assertDoesNotExist()
