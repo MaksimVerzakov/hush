@@ -268,14 +268,12 @@ private fun PixelPicture(
             scene.drawCentered(steps[stretch], area.copy(left = area.left + side * stretch), arrowColor)
         drawArrow(PixelArt.previous, grid.previous, side = -1)
         drawArrow(PixelArt.next, grid.next, side = 1)
-        fun drawCornerButton(button: Sprite, area: CellRect, color: Int) {
-            scene.clearInside(button, button, 0f, area.copy(top = area.centerY - button.height / 2))
-            scene.drawCentered(button, area, color)
-        }
-        // The moon is lit while the background is on. Info is rarely needed, so it always stays quiet.
+        // The moon is filled while the background is on. Both corner buttons are rarely needed, so they stay quiet.
         val moon = PixelArt.moon[(backgroundShown * (PixelArt.moon.size - 1)).roundToInt()]
-        drawCornerButton(moon, grid.visualToggle, lerp(quietInk, ink, backgroundShown).toArgb())
-        drawCornerButton(PixelArt.info, grid.info, quietInk.toArgb())
+        for ((button, area) in listOf(moon to grid.visualToggle, PixelArt.info to grid.info)) {
+            scene.clearInside(button, button, 0f, area.copy(top = area.centerY - button.height / 2))
+            scene.drawCentered(button, area, quietInk.toArgb())
+        }
 
         val radius = PixelGrid.BUTTON_SIZE / 2 - if (pressed) 1 else 0
         scene.drawDisc(

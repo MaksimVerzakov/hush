@@ -146,7 +146,9 @@ class PixelSceneTest {
         steps.zipWithNext { darker, lighter -> assertTrue(lighter.cells().containsAll(darker.cells())) }
         // Unlit is a closed outline of the lit moon.
         assertEquals(steps.last().size, steps.first().size + steps.first().inside.size)
-        assertTrue(steps.first().inside.size > 20)
+        assertTrue(steps.first().inside.size > 10)
+        // It must not look bigger than the info button next to it.
+        assertTrue(steps.last().width < PixelArt.info.width && steps.last().height < PixelArt.info.height)
     }
 
     @Test
