@@ -42,7 +42,7 @@ Canonical source: [`Color.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hu
 | :--- | :--- | :--- | :--- |
 | Background | `background` / `surface` | `#0E1116` | Main canvas and launch/splash background |
 | Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, play and pause marks, info page text |
-| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the moon and info buttons, and every control once it has been left alone while playing |
+| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the moon and info buttons, and every control while playing |
 | Ink, fill | `primaryContainer`, `surfaceContainerHigh` | `#1F242B` | Play/Pause disc, the same while playing and paused |
 
 ---
@@ -83,7 +83,7 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
   - White: every cell has an equal chance to light up. Pink: small to large grains share the light equally. Brown: slow random-walk lines. Womb: a ring per lub and a fainter one per dub at 66 beats a minute. Rain: falling drops with splashes. Fan: four sweeping blades. Car: a winding night road seen from behind the car. It is always straight and centered under the car, bends more the further away it is, and its horizon sits high so there is road ahead to see. Plane: seen from above like an old flying game, with one solid map of coast, woods, fields and sea scrolling down below it, exactly one cell per frame at 15 frames a second so it never stutters.
   - Pictures seen head-on or from above (Womb, Fan) are centered on the main circle, as if it made the sound.
   - On pause nothing new appears (`Emission`). What is already there keeps moving and loses its cells over `2.6s`, until the screen is empty. Playing again starts from an empty picture. Fading out removes cells instead of dimming them. The picture holds still when the phone is set to remove animations.
-- **Controls Dim While Playing:** `4s` after the last touch the icon, name, arrows, timer and pause mark go from full to quiet ink over `1.5s`, all together. The disc keeps its fill, so pause is easy to find in the dark. Any touch brings them back in `200ms` and also does its normal job, so pausing always takes one tap. A new sound or timer, or coming back to the screen, brings them back too. Paused controls never dim.
+- **Controls Dim While Playing:** as soon as Play is tapped the icon, name, arrows, timer and pause mark go from full to quiet ink over `1.5s`, all together. The disc keeps its fill, so pause is easy to find in the dark. A finger on the screen brings them back in `200ms` and they dim again when it lifts. The touch also does its normal job, so pausing always takes one tap. Paused controls never dim.
 - **Touch Targets:** every control has a touch area of at least `48dp`, in addition to full-screen swipes.
 
 ---

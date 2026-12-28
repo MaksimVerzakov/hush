@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.DarkInk
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import org.junit.Assert.assertFalse
@@ -49,8 +48,6 @@ class ControlsDimmingTest {
     @Test
     fun playingDimsTheControlsAndPausingFromThereTakesOneTap() {
         composeRule.onNodeWithContentDescription("Play White").performClick()
-        advance(DIM_DELAY_MS - 1_000)
-        assertTrue(isAnythingInFullInk())
         advance(DIMMED_AFTER_MS)
         assertFalse(isAnythingInFullInk())
 
@@ -61,7 +58,7 @@ class ControlsDimmingTest {
     }
 
     @Test
-    fun touchingAnywhereBringsTheControlsBackUntilTheFingerHasBeenAwayForAWhile() {
+    fun touchingAnywhereBringsTheControlsBackUntilTheFingerLifts() {
         composeRule.onNodeWithContentDescription("Play White").performClick()
         advance(DIMMED_AFTER_MS)
         assertFalse(isAnythingInFullInk())
@@ -76,17 +73,6 @@ class ControlsDimmingTest {
         surface.performTouchInput { up() }
         advance(DIMMED_AFTER_MS)
         assertFalse(isAnythingInFullInk())
-    }
-
-    @Test
-    fun changingTheSoundElsewhereBringsTheControlsBack() {
-        composeRule.onNodeWithContentDescription("Play White").performClick()
-        advance(DIMMED_AFTER_MS)
-        assertFalse(isAnythingInFullInk())
-
-        controller.selectSound(SoundType.RAIN)
-        advance(1_000)
-        assertTrue(isAnythingInFullInk())
     }
 
     /** In small steps, because a touch only reaches the screen's state once the main thread has been idle. */
@@ -110,7 +96,7 @@ class ControlsDimmingTest {
     private companion object {
         const val STEP_MS = 100L
 
-        /** The wait, the slow change and a bit more. */
-        const val DIMMED_AFTER_MS = DIM_DELAY_MS + 2_000
+        /** The fade out and a bit more. */
+        const val DIMMED_AFTER_MS = 2_000L
     }
 }

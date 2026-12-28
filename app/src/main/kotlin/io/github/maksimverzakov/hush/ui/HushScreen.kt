@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,10 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.components.InfoPage
@@ -44,7 +40,6 @@ import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class DragAxis { NONE, HORIZONTAL, VERTICAL }
@@ -100,14 +95,8 @@ fun HushScreen(
         timerPosition.settleOn(uiState.selectedTimer.ordinal, SleepTimerOption.entries.size)
     }
 
-    var touches by remember { mutableIntStateOf(0) }
     var isTouched by remember { mutableStateOf(false) }
-    val areControlsDimmed = rememberControlsDimmed(
-        canDim = uiState.isPlaying && !isTouched && !isInfoOpen,
-        touches,
-        uiState.selectedSound,
-        uiState.selectedTimer,
-    )
+    val areControlsDimmed = uiState.isPlaying && !isTouched && !isInfoOpen
 
     Box(
         modifier
@@ -116,7 +105,6 @@ fun HushScreen(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    touches++
                     isTouched = true
                     try {
                         do {
@@ -226,26 +214,6 @@ fun HushScreen(
     }
 }
 
-/**
- * Whether the controls have been left alone for [DIM_DELAY_MS] while they [canDim]. A change of any of
- * the [wakeKeys], or coming back to the screen, starts the wait again.
- */
-@Composable
-private fun rememberControlsDimmed(canDim: Boolean, vararg wakeKeys: Any): Boolean {
-    var isDimmed by remember { mutableStateOf(false) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, canDim, *wakeKeys) {
-        isDimmed = false
-        if (!canDim) return@LaunchedEffect
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            isDimmed = false
-            delay(DIM_DELAY_MS)
-            isDimmed = true
-        }
-    }
-    return isDimmed
-}
-
 /** Moves to [index] the short way round a loop of [count] items, unless it is already heading there. */
 private suspend fun Animatable<Float, AnimationVector1D>.settleOn(index: Int, count: Int) {
     val from = targetValue.roundToInt()
@@ -270,7 +238,6 @@ internal fun commitSteps(distancePx: Float, velocityPxPerSec: Float, commitDista
 }
 
 private val SettleSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 150f)
-internal const val DIM_DELAY_MS = 4_000L
 private const val TRAVEL_PER_SOUND = 0.75f
 private const val FLICK_LOOKAHEAD_SEC = 0.12f
 
