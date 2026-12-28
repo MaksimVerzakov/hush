@@ -140,14 +140,13 @@ class PixelSceneTest {
     }
 
     @Test
-    fun backgroundButton_staysInPlaceWhileItIsStruckThrough() {
-        val steps = PixelArt.background
+    fun moon_staysInPlaceAndFillsUpAsItLights() {
+        val steps = PixelArt.moon
         assertEquals(1, steps.map { it.width to it.height }.distinct().size)
-        assertEquals(steps.size, steps.map { it.cells() }.distinct().size)
-        // Shown is the whole picture. Hidden has a line from the first row to the last.
-        val line = steps.first().cells() - steps.last().cells()
-        assertEquals(0, line.minOf { it.second })
-        assertEquals(steps.first().height - 1, line.maxOf { it.second })
+        steps.zipWithNext { darker, lighter -> assertTrue(lighter.cells().containsAll(darker.cells())) }
+        // Unlit is a closed outline of the lit moon.
+        assertEquals(steps.last().size, steps.first().size + steps.first().inside.size)
+        assertTrue(steps.first().inside.size > 20)
     }
 
     @Test

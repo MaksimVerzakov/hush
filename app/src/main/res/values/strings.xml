@@ -30,7 +30,7 @@
     <string name="info_title">How it works</string>
     <string name="info_sound">Swipe left or right to change the sound</string>
     <string name="info_timer">Swipe up or down to set the timer</string>
-    <string name="info_background">Tap the picture in the corner to turn the background on or off</string>
+    <string name="info_background">Tap the moon to turn the background on or off</string>
     <string name="info_website">Built by Punk Tactics</string>
     <string name="info_support">Support Hush</string>
     <!-- TODO before release: both links are placeholders. -->

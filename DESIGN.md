@@ -41,8 +41,8 @@ Canonical source: [`Color.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hu
 | Tone | Material 3 roles | Hex | Usage |
 | :--- | :--- | :--- | :--- |
 | Background | `background` / `surface` | `#0E1116` | Main canvas and launch/splash background |
-| Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, corner buttons, play and pause marks, info page text |
-| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind or next: the background animation and the next timer |
+| Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, the lit moon, play and pause marks, info page text |
+| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the info button and the unlit moon |
 | Ink, fill | `primaryContainer`, `surfaceContainerHigh` | `#1F242B` | Play/Pause disc, the same while playing and paused |
 
 ---
@@ -74,8 +74,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 - **Main Circle in the Middle:** it is centered on the screen, and moves up only when the button would not fit below it.
 - **The Timer Scrolls Like a List:** the times move up and down with a vertical drag, and the next one below becomes the active one. A time that leaves loses its pixels within half a step, and the name is drawn on top, so nothing covers the sound name. The next time is hidden while playing and shows again during a drag.
 - **Arrows Open With the Swipe:** both arrows grow and move outward by up to `2` cells halfway through, then spring back.
-- **Background Button:** a small framed picture in the bottom left corner. Turning the background off strikes it through and empties the frame over `450ms`, in five drawn steps. It keeps the color of the arrows, because the shape alone shows the state.
-- **Info Page:** the button in the bottom right corner opens it, and the close button takes the same place. The page covers the main screen cell by cell over `400ms`, in random order, and leaves the same way. It holds the three controls, the maker and the support link, and nothing else. Links open in the browser, because Hush has no internet access.
+- **Background Button:** the moon of the app icon in the bottom left corner. It is lit, filled in full ink, while the background is on. Turned off, it loses its inner cells over `450ms` until only an outline in quiet ink is left.
+- **Info Page:** the button in the bottom right corner opens it. It is always in quiet ink, because it is rarely needed. While the page is open, the close button takes the same place. The page covers the main screen cell by cell over `400ms`, in random order, and leaves the same way. It holds the three controls, the maker and the support link, and nothing else. Links open in the browser, because Hush has no internet access.
 - **App Icon:** a pixel crescent (`#B8C9E2`) alone on the night canvas, in `3dp` cells. The themed icon and the splash use the same crescent, and the notification icon is the same moon in `2dp` cells.
 - **Pixels Travel:** in every icon, name and Play/Pause change each cell moves to a place in the next picture (`PixelMorph`, shortest total distance). Never crossfade.
 - **Background (`PixelField`):** one rule per sound, a few percent of cells lit, about 20 frames a second while playing and drawn off the main thread:

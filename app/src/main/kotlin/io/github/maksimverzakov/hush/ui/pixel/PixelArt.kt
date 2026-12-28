@@ -65,7 +65,7 @@ class Sprite(val width: Int, val height: Int, val xs: IntArray, val ys: IntArray
 /** Every hand-drawn picture in the app. Icons are 24x24 with two-pixel lines. */
 object PixelArt {
     private const val ARROW_STEPS = 3
-    private const val BACKGROUND_STEPS = 4
+    private const val MOON_STEPS = 4
 
     fun icon(sound: SoundType): Sprite = when (sound) {
         SoundType.WHITE_NOISE -> white
@@ -354,36 +354,32 @@ object PixelArt {
         return Sprite.parse(rows.joinToString("\n"))
     }
 
-    /** The background button: a framed picture that gets struck through, from hidden to shown. */
-    val background: List<Sprite> = run {
+    /** The background button: the moon of the app icon, from an outline (background hidden) to filled (shown). */
+    val moon: List<Sprite> = run {
         val rows = """
-            ...............
-            .#############.
-            #.............#
-            #.........##..#
-            #...#.....##..#
-            #..###........#
-            #.#####..#....#
-            #.######.###..#
-            #.###########.#
-            #.............#
-            .#############.
-            ...............
+            ....#........
+            ..###........
+            .###.........
+            .###.........
+            ####.........
+            ####.........
+            #####........
+            #####........
+            #######....##
+            .###########.
+            .###########.
+            ..#########..
+            ....#####....
         """.trimIndent().lines()
-        (BACKGROUND_STEPS downTo 0).map { step ->
-            val length = rows.size * step / BACKGROUND_STEPS
+        fun isLit(x: Int, y: Int) = rows.getOrNull(y)?.getOrNull(x) == '#'
+        fun isEdge(x: Int, y: Int) =
+            !(isLit(x - 1, y) && isLit(x + 1, y) && isLit(x, y - 1) && isLit(x, y + 1))
+        (0..MOON_STEPS).map { step ->
             val art = rows.mapIndexed { y, row ->
-                // The line runs corner to corner, cuts the frame and wipes the picture out of it.
-                val line = 1 + y + if (y >= rows.size / 2) 1 else 0
-                val inFrame = y in 2 until rows.size - 2
-                row.mapIndexed { x, c ->
-                    when {
-                        y >= length -> c
-                        x == line -> '#'
-                        x in line - 1..line + 1 || (inFrame && x in 1..row.length - 2) -> '.'
-                        else -> c
-                    }
-                }.joinToString("")
+                row.indices.joinToString("") { x ->
+                    val filled = PixelField.hash(x, y, 16) * MOON_STEPS < step
+                    if (isLit(x, y) && (filled || isEdge(x, y))) "#" else "."
+                }
             }
             Sprite.parse(art.joinToString("\n"))
         }

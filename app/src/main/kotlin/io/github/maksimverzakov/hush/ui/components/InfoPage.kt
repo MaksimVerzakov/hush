@@ -128,7 +128,7 @@ private fun InfoText(grid: PixelGrid) {
             Spacer(Modifier.height(24.dp))
             Tip(PixelArt.swipeSideways, R.string.info_sound, grid)
             Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
-            Tip(PixelArt.background.last(), R.string.info_background, grid)
+            Tip(PixelArt.moon.last(), R.string.info_background, grid)
             Spacer(Modifier.height(32.dp))
             Link(R.string.info_website, stringResource(R.string.link_website))
             Link(R.string.info_support, stringResource(R.string.link_support))
