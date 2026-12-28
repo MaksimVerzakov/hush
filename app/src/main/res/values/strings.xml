@@ -32,7 +32,6 @@
     <string name="info_timer">Swipe up or down to set the timer</string>
     <string name="info_background">Tap the moon to turn the background on or off</string>
     <string name="maker" translatable="false">Punk Tactics</string>
-    <string name="info_brought_by">Brought to you by</string>
     <string name="info_motto">Do good.\nThrow it in the water.</string>
     <string name="info_privacy">Privacy policy</string>
     <string name="link_website" translatable="false">https://punk-tactics.github.io/hush.html</string>

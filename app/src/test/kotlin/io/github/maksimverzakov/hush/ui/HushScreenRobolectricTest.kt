@@ -255,7 +255,6 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performTouchInput { swipeLeft() }
         assertEquals(emptyList<String>(), opened)
 
-        composeRule.onNodeWithText("Brought to you by").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performClick()
         composeRule.onNodeWithText("Do good.\nThrow it in the water.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()

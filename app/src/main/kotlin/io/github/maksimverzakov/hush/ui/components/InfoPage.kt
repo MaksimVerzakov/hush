@@ -39,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -64,7 +63,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -76,9 +74,9 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelField
 import io.github.maksimverzakov.hush.ui.pixel.PixelGrid
 import io.github.maksimverzakov.hush.ui.pixel.PunkTacticsArt
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
-import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
-import kotlin.math.min
-import kotlin.math.roundToInt
+
+/** The logo is drawn in half-size cells, so that it stays small. */
+private const val LOGO_CELLS_PER_GRID_CELL = 2
 
 /**
  * How the app works, who built it and the privacy policy. It covers the main screen cell by cell and
@@ -132,11 +130,11 @@ private fun InfoText(grid: PixelGrid) {
             // Keeps clear of the close button.
             .padding(bottom = cell * (grid.rows - grid.info.top))
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 24.dp),
+            .padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.padding(horizontal = 32.dp).widthIn(max = 420.dp).fillMaxWidth()) {
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.info_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -147,15 +145,15 @@ private fun InfoText(grid: PixelGrid) {
             Tip(PixelArt.swipeSideways, R.string.info_sound, grid)
             Tip(PixelArt.swipeUpDown, R.string.info_timer, grid)
             Tip(PixelArt.moon.last(), R.string.info_background, grid)
+            Spacer(Modifier.height(32.dp))
+            MakerFooter(grid)
+            Spacer(Modifier.height(4.dp))
+            Link(stringResource(R.string.info_privacy), stringResource(R.string.link_privacy))
         }
-        Spacer(Modifier.height(32.dp))
-        MakerFooter(grid)
-        Spacer(Modifier.height(16.dp))
-        Link(stringResource(R.string.info_privacy), stringResource(R.string.link_privacy))
     }
 }
 
-/** The Punk Tactics fish above its water, and the motto. A tap opens the website, and the fish dips while pressed. */
+/** The small Punk Tactics logo with the motto beside it. A tap opens the website, and the logo dips while pressed. */
 @Composable
 private fun MakerFooter(grid: PixelGrid) {
     val ink = MaterialTheme.colorScheme.primary
@@ -164,61 +162,42 @@ private fun MakerFooter(grid: PixelGrid) {
     val uriHandler = LocalUriHandler.current
     val touches = remember { MutableInteractionSource() }
     val isPressed by touches.collectIsPressedAsState()
+    val cellPx = (grid.cellPx / LOGO_CELLS_PER_GRID_CELL).coerceAtLeast(1)
+    val cell = with(LocalDensity.current) { cellPx.toDp() }
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // The same cells as the rest of the app, or smaller ones on a screen too narrow for the logo.
-        val cellPx = min(grid.cellPx, constraints.maxWidth / PunkTacticsArt.logo.width).coerceAtLeast(1)
-        val cell = with(LocalDensity.current) { cellPx.toDp() }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(interactionSource = touches, indication = null, role = Role.Button) {
-                    uriHandler.openInBrowser(website)
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            FooterText(stringResource(R.string.info_brought_by))
-            Spacer(Modifier.height(12.dp))
-            Spacer(
-                Modifier
-                    .size(cell * PunkTacticsArt.logo.width, cell * PunkTacticsArt.logo.height)
-                    .offset { IntOffset(0, if (isPressed) cellPx else 0) }
-                    .drawSprite(PunkTacticsArt.logo, cellPx, ink)
-                    .semantics { contentDescription = maker },
-            )
-            Spacer(Modifier.height(cell * 2))
-            Spacer(
-                Modifier
-                    .fillMaxWidth()
-                    .height(cell * PunkTacticsArt.water.height)
-                    .clipToBounds()
-                    .drawSprite(PunkTacticsArt.water, cellPx, ink.copy(alpha = QUIET_INK_ALPHA)),
-            )
-            Spacer(Modifier.height(12.dp))
-            FooterText(stringResource(R.string.info_motto), FontStyle.Italic)
-        }
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(interactionSource = touches, indication = null, role = Role.Button) {
+                uriHandler.openInBrowser(website)
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Spacer(
+            Modifier
+                .size(cell * PunkTacticsArt.logo.width, cell * PunkTacticsArt.logo.height)
+                .offset { IntOffset(0, if (isPressed) grid.cellPx else 0) }
+                .drawSprite(PunkTacticsArt.logo, cellPx, ink)
+                .semantics { contentDescription = maker },
+        )
+        Text(
+            text = stringResource(R.string.info_motto),
+            style = MaterialTheme.typography.bodyLarge,
+            fontStyle = FontStyle.Italic,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 
-@Composable
-private fun FooterText(text: String, fontStyle: FontStyle? = null) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        fontStyle = fontStyle,
-        color = MaterialTheme.colorScheme.onBackground,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 32.dp),
-    )
-}
-
-/** Draws [sprite] centered from side to side, in cells of [cellPx] screen pixels. */
+/** Draws [sprite] from the top left corner, in cells of [cellPx] screen pixels. */
 private fun Modifier.drawSprite(sprite: Sprite, cellPx: Int, color: Color): Modifier = drawWithCache {
     val cell = cellPx.toFloat()
-    val left = ((size.width - sprite.width * cell) / 2).roundToInt()
     val path = Path().apply {
         for (i in 0 until sprite.size) {
-            addRect(Rect(Offset(left + sprite.xs[i] * cell, sprite.ys[i] * cell), Size(cell, cell)))
+            addRect(Rect(Offset(sprite.xs[i] * cell, sprite.ys[i] * cell), Size(cell, cell)))
         }
     }
     onDrawBehind { drawPath(path, color) }
@@ -249,15 +228,13 @@ private fun Link(text: String, url: String) {
             .heightIn(min = 48.dp)
             .clickable(interactionSource = null, indication = null, role = Role.Button) {
                 uriHandler.openInBrowser(url)
-            }
-            .padding(horizontal = 32.dp),
-        contentAlignment = Alignment.Center,
+            },
+        contentAlignment = Alignment.CenterStart,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.bodyLarge,
             textDecoration = TextDecoration.Underline,
-            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }
