@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
@@ -106,23 +107,11 @@ fun PixelStage(
     onSelectTimer: (SleepTimerOption) -> Unit,
     onTogglePlayback: () -> Unit,
     onToggleVisualBackground: () -> Unit,
+    onOpenInfo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
-    val bars = WindowInsets.systemBars
     BoxWithConstraints(modifier.fillMaxSize()) {
-        if (constraints.maxWidth == 0 || constraints.maxHeight == 0) return@BoxWithConstraints
-        val grid = PixelGrid.create(
-            widthPx = constraints.maxWidth,
-            heightPx = constraints.maxHeight,
-            density = density.density,
-            fontScale = density.fontScale,
-            insetLeftPx = bars.getLeft(density, direction),
-            insetTopPx = bars.getTop(density),
-            insetRightPx = bars.getRight(density, direction),
-            insetBottomPx = bars.getBottom(density),
-        )
+        val grid = pixelGrid(constraints) ?: return@BoxWithConstraints
         val playPress = remember { MutableInteractionSource() }
         PixelPicture(uiState, grid, soundPosition, timerPosition, playPress)
         TouchAreas(
@@ -133,8 +122,28 @@ fun PixelStage(
             onSelectTimer = onSelectTimer,
             onTogglePlayback = onTogglePlayback,
             onToggleVisualBackground = onToggleVisualBackground,
+            onOpenInfo = onOpenInfo,
         )
     }
+}
+
+/** The grid for a window of this size, or null while it has no size. */
+@Composable
+internal fun pixelGrid(constraints: Constraints): PixelGrid? {
+    if (constraints.maxWidth == 0 || constraints.maxHeight == 0) return null
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val bars = WindowInsets.systemBars
+    return PixelGrid.create(
+        widthPx = constraints.maxWidth,
+        heightPx = constraints.maxHeight,
+        density = density.density,
+        fontScale = density.fontScale,
+        insetLeftPx = bars.getLeft(density, direction),
+        insetTopPx = bars.getTop(density),
+        insetRightPx = bars.getRight(density, direction),
+        insetBottomPx = bars.getBottom(density),
+    )
 }
 
 @Composable
@@ -174,10 +183,10 @@ private fun PixelPicture(
         animationSpec = tween(durationMillis = 320),
         label = "playGlyph",
     )
-    val eyeOpening by animateFloatAsState(
+    val backgroundShown by animateFloatAsState(
         targetValue = if (uiState.isVisualBackgroundEnabled) 1f else 0f,
         animationSpec = tween(durationMillis = 450, easing = LinearEasing),
-        label = "backgroundEye",
+        label = "backgroundButton",
     )
     val pressed by playPress.collectIsPressedAsState()
     val frame by rememberFieldFrame(
@@ -259,10 +268,12 @@ private fun PixelPicture(
             scene.drawCentered(steps[stretch], area.copy(left = area.left + side * stretch), arrowColor)
         drawArrow(PixelArt.previous, grid.previous, side = -1)
         drawArrow(PixelArt.next, grid.next, side = 1)
-        // The eye closes when the background is turned off.
-        val eye = PixelArt.eye[(eyeOpening * (PixelArt.eye.size - 1)).roundToInt()]
-        scene.clearInside(eye, eye, 0f, grid.visualToggle.copy(top = grid.visualToggle.centerY - eye.height / 2))
-        scene.drawCentered(eye, grid.visualToggle, arrowColor)
+        // The moon is filled while the background is on. Both corner buttons are rarely needed, so they stay quiet.
+        val moon = PixelArt.moon[(backgroundShown * (PixelArt.moon.size - 1)).roundToInt()]
+        for ((button, area) in listOf(moon to grid.visualToggle, PixelArt.info to grid.info)) {
+            scene.clearInside(button, button, 0f, area.copy(top = area.centerY - button.height / 2))
+            scene.drawCentered(button, area, quietInk.toArgb())
+        }
 
         val radius = PixelGrid.BUTTON_SIZE / 2 - if (pressed) 1 else 0
         scene.drawDisc(
@@ -477,6 +488,7 @@ private fun TouchAreas(
     onSelectTimer: (SleepTimerOption) -> Unit,
     onTogglePlayback: () -> Unit,
     onToggleVisualBackground: () -> Unit,
+    onOpenInfo: () -> Unit,
 ) {
     val sounds = SoundType.entries
     val previous = sounds[(uiState.selectedSound.ordinal - 1).mod(sounds.size)]
@@ -560,10 +572,16 @@ private fun TouchAreas(
         toggled = uiState.isVisualBackgroundEnabled,
         onClick = onToggleVisualBackground,
     )
+    TouchArea(
+        area = grid.info,
+        grid = grid,
+        description = stringResource(R.string.cd_info_open),
+        onClick = onOpenInfo,
+    )
 }
 
 @Composable
-private fun TouchArea(
+internal fun TouchArea(
     area: CellRect,
     grid: PixelGrid,
     description: String,
@@ -592,7 +610,7 @@ private fun TouchArea(
 }
 
 @Composable
-private fun Modifier.placeOn(grid: PixelGrid, area: CellRect): Modifier = with(LocalDensity.current) {
+internal fun Modifier.placeOn(grid: PixelGrid, area: CellRect): Modifier = with(LocalDensity.current) {
     absoluteOffset { IntOffset(area.left * grid.cellPx, area.top * grid.cellPx) }
         .size((area.width * grid.cellPx).toDp(), (area.height * grid.cellPx).toDp())
 }

@@ -6,8 +6,8 @@ import io.github.maksimverzakov.hush.model.SoundType
 data class HushUiState(
     val selectedSound: SoundType = SoundType.WHITE_NOISE,
     val isPlaying: Boolean = false,
-    val selectedTimer: SleepTimerOption = SleepTimerOption.ENDLESS,
-    val remainingSeconds: Long? = null,
+    val selectedTimer: SleepTimerOption = SleepTimerOption.DEFAULT,
+    val remainingSeconds: Long? = selectedTimer.durationSeconds,
     val isVisualBackgroundEnabled: Boolean = true,
 ) {
     val isFadingOut: Boolean

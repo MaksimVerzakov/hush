@@ -10,7 +10,7 @@
 
 Hush is an **always-dark, ultra-minimalistic Material 3** sleep sound app designed for distraction-free bedside use in a dark room:
 - **Always-Dark Bedside Palette:** Deep velvety midnight slate (`#0E1116`) instead of harsh pure-black/pure-white contrast, and one desaturated moonlit ink (`#B8C9E2`) for everything on it. There is no second hue and no white. No theme switcher and no light mode.
-- **Zero Chrome:** No top header, no segmented bar, no bottom banners or helper prose. Everything lives cleanly in the center of the dark canvas: the sound icon, its name between two arrows, the unified digital sleep timer directly underneath (`∞`, `30:00`, `1:00:00`… + only the next option faded below while paused), and the Play/Pause button in its own circle below.
+- **Zero Chrome:** No top header, no segmented bar, no bottom banners or helper prose. Everything lives cleanly in the center of the dark canvas: the sound icon, its name between two arrows, the unified digital sleep timer directly underneath (`30:00` at first launch, then `1:00:00`… and `∞`, + only the next option faded below while paused), and the Play/Pause button in its own circle below. Two small buttons sit in the bottom corners: background on the left, info on the right.
 - **One Pixel Grid:** Background, icon, name, timer and buttons are drawn from the same square cells (`3.5dp`, always a whole number of screen pixels). Cells are on or off and nothing is blurred, outlined or faded in.
 - **2D Circular Gesture Ergonomics:** Swipe left/right anywhere on the screen to wrap circularly through the 8 sounds; swipe up/down anywhere to wrap circularly through timer durations. When Play is tapped, the selected duration (`30:00`) seamlessly begins counting down (`29:59`) in place.
 
@@ -41,23 +41,23 @@ Canonical source: [`Color.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hu
 | Tone | Material 3 roles | Hex | Usage |
 | :--- | :--- | :--- | :--- |
 | Background | `background` / `surface` | `#0E1116` | Main canvas and launch/splash background |
-| Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, background toggle, play and pause marks |
-| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind or next: the background animation and the next timer |
+| Ink, full | `primary`, `onSurface`, `onSurfaceVariant`, `onPrimaryContainer` | `#B8C9E2` | Active or tappable: icon, name, timer, arrows, play and pause marks, info page text |
+| Ink, quiet (`QUIET_INK_ALPHA`) | `primary` at 41% | about `#545D6A` | Behind, next or rarely needed: the background animation, the next timer, the moon and info buttons |
 | Ink, fill | `primaryContainer`, `surfaceContainerHigh` | `#1F242B` | Play/Pause disc, the same while playing and paused |
 
 ---
 
 ## 4. Typography
 
-Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hush/ui/theme/Type.kt) (clean system `FontFamily.SansSerif`).
+Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hush/ui/theme/Type.kt) (Jersey 10 for the info page, system `FontFamily.SansSerif` for the rest).
 
 **On the main screen all text is pixels, not `Text`:** the sound name uses the bundled **Jersey 10** font (`res/font/jersey10.ttf`, OFL, [license](./docs/licenses/Jersey10-OFL.txt)) through `PixelText`, 10 cells tall, and durations use the 5-cell digits in `PixelArt`, which all share one width. With a system font scale of 1.5 or more, both double in size. The roles below remain for any other text.
 
 | Material 3 Role | Weight | Size | Line Height | Tracking | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `headlineMedium` | Regular (400) | `38sp` | `44sp` | `-0.5sp` | Active sound title (`White`, `Pink`, `Brown`, `Womb`, `Rain`, `Fan`, `Car`, `Plane`) |
-| `headlineSmall` | Regular (400) | `26sp` | `32sp` | `0sp` | Active sleep timer & live tabular countdown (`∞`, `30:00` → `29:59`, 1.46× hierarchy ratio) |
-| `titleLarge` | Medium (500) | `20sp` | `28sp` | `0.2sp` | Secondary title scale |
+| `headlineSmall` (Jersey 10) | Regular (400) | `42sp` | `44sp` | `0sp` | Info page title |
+| `titleLarge` (Jersey 10) | Regular (400) | `28sp` | `30sp` | `0sp` | Info page text and links |
 | `titleMedium` | Medium (500) | `15sp` | `22sp` | `0.1sp` | Medium emphasis labels |
 | `bodyMedium` | Regular (400) | `16sp` | `22sp` | `0.2sp` | Faded prev/next sound previews and faded next timer preview below |
 | `bodySmall` | Regular (400) | `12sp` | `16sp` | `0.3sp` | Small captions |
@@ -74,7 +74,8 @@ Canonical source: [`Type.kt`](./app/src/main/kotlin/io/github/maksimverzakov/hus
 - **Main Circle in the Middle:** it is centered on the screen, and moves up only when the button would not fit below it.
 - **The Timer Scrolls Like a List:** the times move up and down with a vertical drag, and the next one below becomes the active one. A time that leaves loses its pixels within half a step, and the name is drawn on top, so nothing covers the sound name. The next time is hidden while playing and shows again during a drag.
 - **Arrows Open With the Swipe:** both arrows grow and move outward by up to `2` cells halfway through, then spring back.
-- **Background Button:** an eye that is open while the background shows. Turning the background off closes it over `450ms`, as a drawn blink in five steps. It keeps the color of the arrows, because the shape alone shows the state.
+- **Background Button:** the moon of the app icon in the bottom left corner, always in quiet ink. It is filled while the background is on. Turned off, it loses its inner cells over `450ms` until only the outline is left.
+- **Info Page:** the button in the bottom right corner opens it. It is always in quiet ink, because it is rarely needed. While the page is open, the close button takes the same place. The page covers the main screen cell by cell over `400ms`, in random order, and leaves the same way. It holds the three controls, the maker with their motto in italics, and the support link, and nothing else. Links open in the browser, because Hush has no internet access.
 - **App Icon:** a pixel crescent (`#B8C9E2`) alone on the night canvas, in `3dp` cells. The themed icon and the splash use the same crescent, and the notification icon is the same moon in `2dp` cells.
 - **Media Player (`NotificationArt`):** Android draws the card, its font and, from Android 13, its buttons. Hush supplies the picture, and the card takes its colors from it. From Android 13 the picture fills the card: a still frame of the sound's background on the night canvas, in full ink because Android darkens it to about the quiet strength, coming from around the play button and falling apart before the text. Older versions show the sound's pixel icon in a square, with pixel arrows and Play/Pause.
 - **Pixels Travel:** in every icon, name and Play/Pause change each cell moves to a place in the next picture (`PixelMorph`, shortest total distance). Never crossfade.
@@ -92,13 +93,14 @@ Every public `@Composable` in `app/src/main/kotlin/io/github/maksimverzakov/hush
 
 | Component | Role & Visual Pattern |
 | :--- | :--- |
-| `PixelStage` | The whole main screen as one pixel picture: generative background, sound icon and name, timer, arrows, Play/Pause and background toggle on one shared grid, with invisible touch areas on top that carry clicks and TalkBack labels |
+| `PixelStage` | The whole main screen as one pixel picture: generative background, sound icon and name, timer, arrows, Play/Pause, background and info buttons on one shared grid, with invisible touch areas on top that carry clicks and TalkBack labels |
+| `InfoPage` | The page behind the info button: three tips with pixel pictures, the maker and the support link. Real text in Jersey 10, so it wraps, scrolls and follows the system font size |
 
 ---
 
 ## 7. UX Writing & Information Minimalism
 
-1. **Zero Filler Copy:** Show only the active sound, its duration/countdown, and faint adjacent previews that afford swiping. Never add status text (`Ready to play`, `Playing`), helper sentences, headers, or toasts.
+1. **Zero Filler Copy:** Show only the active sound, its duration/countdown, and faint adjacent previews that afford swiping. Never add status text (`Ready to play`, `Playing`), helper sentences, headers, or toasts to the main screen. How the app works is explained on the info page only.
 2. **Unified Digital Time Format:** Always use `∞`, `30:00`, `1:00:00`, `2:00:00`, `4:00:00`, `8:00:00` so switching from paused selection to live countdown changes only the ticking digits.
 3. **No Medical Claims:** Never claim Hush is *"proven to help babies sleep"* in the app or store listing.
 

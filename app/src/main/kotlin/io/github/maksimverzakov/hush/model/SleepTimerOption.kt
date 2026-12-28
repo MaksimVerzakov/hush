@@ -45,6 +45,9 @@ enum class SleepTimerOption(
     ;
 
     companion object {
+        /** The first launch starts here, so the next time below it shows that the list scrolls. */
+        val DEFAULT = THIRTY_MINUTES
+
         const val FADE_OUT_DURATION_SECONDS: Long = 60L
     }
 }

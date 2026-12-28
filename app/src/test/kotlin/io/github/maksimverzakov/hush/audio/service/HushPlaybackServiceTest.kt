@@ -63,9 +63,12 @@ class HushPlaybackServiceTest {
     fun preferencesPersistSoundTimerRemainingAndVisualBackgroundWithSafeDefaults() {
         val prefs = HushPreferences(context)
         assertEquals(SoundType.WHITE_NOISE, prefs.loadSound())
-        assertEquals(SleepTimerOption.ENDLESS, prefs.loadTimerOption())
+        assertEquals(SleepTimerOption.THIRTY_MINUTES, prefs.loadTimerOption())
         assertEquals(null, prefs.loadPausedRemainingMs())
         assertTrue(prefs.loadVisualBackgroundEnabled())
+
+        prefs.saveTimerOption(SleepTimerOption.ENDLESS)
+        assertEquals(SleepTimerOption.ENDLESS, prefs.loadTimerOption())
 
         prefs.saveSound(SoundType.WOMB)
         prefs.saveTimerOption(SleepTimerOption.THIRTY_MINUTES)

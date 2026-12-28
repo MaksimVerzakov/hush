@@ -65,6 +65,7 @@ class Sprite(val width: Int, val height: Int, val xs: IntArray, val ys: IntArray
 /** Every hand-drawn picture in the app. Icons are 24x24 with two-pixel lines. */
 object PixelArt {
     private const val ARROW_STEPS = 3
+    private const val MOON_STEPS = 4
 
     fun icon(sound: SoundType): Sprite = when (sound) {
         SoundType.WHITE_NOISE -> white
@@ -353,54 +354,95 @@ object PixelArt {
         return Sprite.parse(rows.joinToString("\n"))
     }
 
-    /** The background button, from closed (background hidden) to open. Too small to morph, so the blink is drawn. */
-    val eye = listOf(
+    /** The background button: the moon of the app icon, from an outline (background hidden) to filled (shown). */
+    val moon: List<Sprite> = run {
+        val rows = """
+            ...##......
+            ..##.......
+            .##........
+            ###........
+            ####.......
+            ####.......
+            #####.....#
+            #######..##
+            .#########.
+            ..#######..
+            ...#####...
+        """.trimIndent().lines()
+        fun isLit(x: Int, y: Int) = rows.getOrNull(y)?.getOrNull(x) == '#'
+        fun isEdge(x: Int, y: Int) =
+            !(isLit(x - 1, y) && isLit(x + 1, y) && isLit(x, y - 1) && isLit(x, y + 1))
+        (0..MOON_STEPS).map { step ->
+            val art = rows.mapIndexed { y, row ->
+                row.indices.joinToString("") { x ->
+                    val filled = PixelField.hash(x, y, 16) * MOON_STEPS < step
+                    if (isLit(x, y) && (filled || isEdge(x, y))) "#" else "."
+                }
+            }
+            Sprite.parse(art.joinToString("\n"))
+        }
+    }
+
+    /** Opens the info page. */
+    val info = Sprite.parse(
         """
-        .............
-        .............
-        ##.........##
-        .###.....###.
-        ...#######...
+        ....#####....
+        ..##.....##..
         .#....#....#.
-        .............
-        """,
-        """
-        .............
-        .............
-        ##.........##
-        .###########.
-        ...#######...
-        .............
-        .............
-        """,
-        """
-        .............
-        .............
-        .###########.
-        ##..#####..##
-        .##..###..##.
-        ..###...###..
+        .#.........#.
+        #....##.....#
+        #.....#.....#
+        #.....#.....#
+        #.....#.....#
+        .#....#....#.
+        .#...###...#.
+        ..##.....##..
         ....#####....
         """,
+    )
+
+    val close = Sprite.parse(
         """
-        .............
-        ..#########..
-        ###..###..###
-        #...#####...#
-        ##...###...##
-        .###.....###.
-        ...#######...
+        ##.......##
+        ###.....###
+        .###...###.
+        ..###.###..
+        ...#####...
+        ....###....
+        ...#####...
+        ..###.###..
+        .###...###.
+        ###.....###
+        ##.......##
         """,
+    )
+
+    /** The two swipes, for the info page. */
+    val swipeSideways = Sprite.parse(
         """
-        ...#######...
-        .###.....###.
-        ##...###...##
-        #...#####...#
-        ##...###...##
-        .###.....###.
-        ...#######...
+        ..##.......##..
+        .##.........##.
+        ##...........##
+        ##...........##
+        .##.........##.
+        ..##.......##..
         """,
-    ).map(Sprite::parse)
+    )
+    val swipeUpDown = Sprite.parse(
+        """
+        ..##..
+        .####.
+        ##..##
+        #....#
+        ......
+        ......
+        ......
+        #....#
+        ##..##
+        .####.
+        ..##..
+        """,
+    )
 
     /** Four-cell-wide timer digits. The colon is one cell wide. */
     private val digits = listOf(

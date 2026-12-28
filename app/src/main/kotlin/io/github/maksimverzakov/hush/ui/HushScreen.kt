@@ -11,9 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -22,11 +25,13 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
+import io.github.maksimverzakov.hush.ui.components.InfoPage
 import io.github.maksimverzakov.hush.ui.components.PixelStage
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import kotlin.math.abs
@@ -68,6 +73,7 @@ fun HushScreen(
     val currentOnSelectTimer by rememberUpdatedState(onSelectTimer)
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    var isInfoOpen by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
     val commitDistancePx = with(density) { 52.dp.toPx() }
     val axisLockSlopPx = with(density) { 12.dp.toPx() }
@@ -86,95 +92,101 @@ fun HushScreen(
         timerPosition.settleOn(uiState.selectedTimer.ordinal, SleepTimerOption.entries.size)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .testTag("hush_gesture_surface")
-            .pointerInput(commitDistancePx, axisLockSlopPx) {
-                val travelPerSoundPx = size.width * TRAVEL_PER_SOUND
-                val velocityTracker = VelocityTracker()
-                var total = Offset.Zero
-                var lockedAxis = DragAxis.NONE
-                var startPosition = 0f
-                var startSound = 0
-                var startTimerPosition = 0f
-                var startTimer = 0
+    Box(modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .testTag("hush_gesture_surface")
+                .pointerInput(commitDistancePx, axisLockSlopPx) {
+                    val travelPerSoundPx = size.width * TRAVEL_PER_SOUND
+                    val velocityTracker = VelocityTracker()
+                    var total = Offset.Zero
+                    var lockedAxis = DragAxis.NONE
+                    var startPosition = 0f
+                    var startSound = 0
+                    var startTimerPosition = 0f
+                    var startTimer = 0
 
-                fun settleSound(steps: Int, velocity: Float) {
-                    scope.launch { soundPosition.animateTo((startSound + steps).toFloat(), SettleSpring, velocity) }
-                }
+                    fun settleSound(steps: Int, velocity: Float) {
+                        scope.launch { soundPosition.animateTo((startSound + steps).toFloat(), SettleSpring, velocity) }
+                    }
 
-                fun settleTimer(steps: Int, velocity: Float) {
-                    scope.launch { timerPosition.animateTo((startTimer + steps).toFloat(), SettleSpring, velocity) }
-                }
+                    fun settleTimer(steps: Int, velocity: Float) {
+                        scope.launch { timerPosition.animateTo((startTimer + steps).toFloat(), SettleSpring, velocity) }
+                    }
 
-                detectDragGestures(
-                    onDragStart = {
-                        velocityTracker.resetTracking()
-                        total = Offset.Zero
-                        lockedAxis = DragAxis.NONE
-                        startPosition = soundPosition.value
-                        startSound = soundPosition.targetValue.roundToInt()
-                        startTimerPosition = timerPosition.value
-                        startTimer = timerPosition.targetValue.roundToInt()
-                    },
-                    onDragCancel = {
-                        settleSound(steps = 0, velocity = 0f)
-                        settleTimer(steps = 0, velocity = 0f)
-                    },
-                    onDrag = { change, dragAmount ->
-                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        total += dragAmount
-                        if (lockedAxis == DragAxis.NONE && max(abs(total.x), abs(total.y)) >= axisLockSlopPx) {
-                            lockedAxis = if (abs(total.x) >= abs(total.y)) DragAxis.HORIZONTAL else DragAxis.VERTICAL
-                        }
-                        when (lockedAxis) {
-                            DragAxis.HORIZONTAL -> {
-                                val position = (startPosition - total.x / travelPerSoundPx)
-                                    .coerceIn(startSound - 1f, startSound + 1f)
-                                scope.launch { soundPosition.snapTo(position) }
+                    detectDragGestures(
+                        onDragStart = {
+                            velocityTracker.resetTracking()
+                            total = Offset.Zero
+                            lockedAxis = DragAxis.NONE
+                            startPosition = soundPosition.value
+                            startSound = soundPosition.targetValue.roundToInt()
+                            startTimerPosition = timerPosition.value
+                            startTimer = timerPosition.targetValue.roundToInt()
+                        },
+                        onDragCancel = {
+                            settleSound(steps = 0, velocity = 0f)
+                            settleTimer(steps = 0, velocity = 0f)
+                        },
+                        onDrag = { change, dragAmount ->
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            total += dragAmount
+                            if (lockedAxis == DragAxis.NONE && max(abs(total.x), abs(total.y)) >= axisLockSlopPx) {
+                                lockedAxis = if (abs(total.x) >= abs(total.y)) DragAxis.HORIZONTAL else DragAxis.VERTICAL
                             }
-                            DragAxis.VERTICAL -> {
-                                val position = (startTimerPosition - total.y / travelPerTimerPx)
-                                    .coerceIn(startTimer - 1f, startTimer + 1f)
-                                scope.launch { timerPosition.snapTo(position) }
+                            when (lockedAxis) {
+                                DragAxis.HORIZONTAL -> {
+                                    val position = (startPosition - total.x / travelPerSoundPx)
+                                        .coerceIn(startSound - 1f, startSound + 1f)
+                                    scope.launch { soundPosition.snapTo(position) }
+                                }
+                                DragAxis.VERTICAL -> {
+                                    val position = (startTimerPosition - total.y / travelPerTimerPx)
+                                        .coerceIn(startTimer - 1f, startTimer + 1f)
+                                    scope.launch { timerPosition.snapTo(position) }
+                                }
+                                DragAxis.NONE -> Unit
                             }
-                            DragAxis.NONE -> Unit
-                        }
-                    },
-                    onDragEnd = {
-                        val velocity = velocityTracker.calculateVelocity()
-                        if (lockedAxis == DragAxis.VERTICAL) {
-                            val steps = commitSteps(-total.y, -velocity.y, commitDistancePx)
-                            settleTimer(steps, velocity = -velocity.y / travelPerTimerPx)
-                            val timer = SleepTimerOption.entries[(startTimer + steps).mod(SleepTimerOption.entries.size)]
-                            if (timer != currentTimer) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelectTimer(timer)
+                        },
+                        onDragEnd = {
+                            val velocity = velocityTracker.calculateVelocity()
+                            if (lockedAxis == DragAxis.VERTICAL) {
+                                val steps = commitSteps(-total.y, -velocity.y, commitDistancePx)
+                                settleTimer(steps, velocity = -velocity.y / travelPerTimerPx)
+                                val timer = SleepTimerOption.entries[(startTimer + steps).mod(SleepTimerOption.entries.size)]
+                                if (timer != currentTimer) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectTimer(timer)
+                                }
+                            } else {
+                                val steps = commitSteps(-total.x, -velocity.x, commitDistancePx)
+                                settleSound(steps, velocity = -velocity.x / travelPerSoundPx)
+                                val sound = SoundType.entries[(startSound + steps).mod(SoundType.entries.size)]
+                                if (sound != currentSound) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelectSound(sound)
+                                }
                             }
-                        } else {
-                            val steps = commitSteps(-total.x, -velocity.x, commitDistancePx)
-                            settleSound(steps, velocity = -velocity.x / travelPerSoundPx)
-                            val sound = SoundType.entries[(startSound + steps).mod(SoundType.entries.size)]
-                            if (sound != currentSound) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelectSound(sound)
-                            }
-                        }
-                    },
-                )
-            },
-    ) {
-        PixelStage(
-            uiState = uiState,
-            soundPosition = { soundPosition.value },
-            timerPosition = { timerPosition.value },
-            onSelectSound = onSelectSound,
-            onSelectTimer = onSelectTimer,
-            onTogglePlayback = onTogglePlayback,
-            onToggleVisualBackground = onToggleVisualBackground,
-        )
+                        },
+                    )
+                },
+        ) {
+            PixelStage(
+                uiState = uiState,
+                soundPosition = { soundPosition.value },
+                timerPosition = { timerPosition.value },
+                onSelectSound = onSelectSound,
+                onSelectTimer = onSelectTimer,
+                onTogglePlayback = onTogglePlayback,
+                onToggleVisualBackground = onToggleVisualBackground,
+                onOpenInfo = { isInfoOpen = true },
+                // The info page covers all of this, also for TalkBack.
+                modifier = if (isInfoOpen) Modifier.clearAndSetSemantics {} else Modifier,
+            )
+        }
+        InfoPage(isOpen = isInfoOpen, onClose = { isInfoOpen = false })
     }
 }
 

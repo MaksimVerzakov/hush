@@ -10,6 +10,7 @@ Hush is a free, offline sleep sound app often used overnight near a sleeping bab
 
 - **No Internet Permission:** The Android app MUST NOT declare `android.permission.INTERNET` or `android.permission.ACCESS_NETWORK_STATE`, including transitively through any library dependency.
 - **Zero Data Collection:** Zero analytics, crash-reporting SDKs, ad networks, in-app purchases, accounts, or external API calls. All procedural audio synthesis and sleep-timer logic run **100% locally on-device**.
+- **Links Leave Through the Browser:** The info page has two links (maker and support). They open in the phone's browser only when tapped. Hush never loads them itself, and paying for support unlocks nothing in the app.
 - **No Cloud Backup:** `android:allowBackup="false"` is set in `AndroidManifest.xml` so even minimal local preferences (last selected sound, timer preset, and paused remaining time) stay strictly on the device.
 - **Play Data Safety Alignment:** This invariant directly backs our Google Play Data Safety declaration (*"No data collected, no data shared"*). Before merging any dependency or manifest change, audit the merged release manifest:
   ```bash

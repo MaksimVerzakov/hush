@@ -20,6 +20,8 @@ The app has no internet permission and contains no ads, in-app purchases, accoun
 
 The app does not send, share, or sell any data to anyone. Android cloud backup is disabled for the app (`allowBackup="false"`), so even your saved sound and timer preferences stay only on your device.
 
+The info page has two links, to the maker's website and to a support page. They open in your browser only when you tap them, and those websites have their own privacy policies.
+
 ## How long data is kept
 
 Your saved sound and timer preferences stay on your phone until you clear the app's storage in Android settings or uninstall the app.
