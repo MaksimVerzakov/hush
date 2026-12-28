@@ -33,7 +33,7 @@ class NotificationArtTest {
         for (sound in SoundType.entries) {
             val picture = art.of(sound)
             val pixels = picture.pixels()
-            val textEnd = picture.width / 4
+            val textEnd = picture.width / 3
             for (y in 0 until picture.height) for (x in 0 until textEnd) {
                 assertEquals("$sound", DarkBackground.toArgb(), pixels[y * picture.width + x])
             }

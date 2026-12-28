@@ -2,7 +2,6 @@ package io.github.maksimverzakov.hush.audio.service
 
 import android.graphics.Bitmap
 import android.os.Build
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import io.github.maksimverzakov.hush.model.SoundType
@@ -11,15 +10,15 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelArt
 import io.github.maksimverzakov.hush.ui.pixel.PixelField
 import io.github.maksimverzakov.hush.ui.theme.DarkBackground
 import io.github.maksimverzakov.hush.ui.theme.DarkInk
-import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
 
 /**
  * The picture on the system media player. The player takes its colors from it too, so this is what
  * turns the card into night canvas and moonlit ink.
  *
  * From Android 13 the picture fills the whole card, so it is one still frame of the app's own
- * background. It seems to come from the play button and falls apart towards the text. Older versions
- * show a small square, which holds the sound's icon instead.
+ * background. It seems to come from the play button and falls apart towards the text. It is drawn in
+ * full ink because the player lays a dark veil over it. Older versions show a small square, which
+ * holds the sound's icon instead.
  */
 internal class NotificationArt(private val fillsCard: Boolean = Build.VERSION.SDK_INT >= 33) {
     private var last: Pair<SoundType, Bitmap>? = null
@@ -39,8 +38,8 @@ internal class NotificationArt(private val fillsCard: Boolean = Build.VERSION.SD
             PixelField.fill(sound, moment, space, STILL_SECONDS + i * 1.7)
             for (c in cells.indices) if (moment[c].toInt() == 1) cells[c] = 1
         }
-        return paint(CARD_CELLS, CARD_CELL_PX, DarkInk.copy(alpha = QUIET_INK_ALPHA).compositeOver(DarkBackground).toArgb()) { x, y ->
-            val kept = (x / CARD_CELLS.toFloat() - 0.25f) / 0.45f
+        return paint(CARD_CELLS, CARD_CELL_PX, DarkInk.toArgb()) { x, y ->
+            val kept = (x / CARD_CELLS.toFloat() - TEXT_END) / 0.4f
             cells[y * CARD_CELLS + x].toInt() == 1 && PixelField.hash(x, y, 15) < kept
         }
     }
@@ -68,6 +67,9 @@ internal class NotificationArt(private val fillsCard: Boolean = Build.VERSION.SD
         const val ICON_CELLS = 36
         const val ICON_CELL_PX = 12
         const val PLAY_RADIUS = 11
+
+        /** The share of the width that stays empty for the text. */
+        const val TEXT_END = 0.35f
         const val STILL_SECONDS = 40.0
     }
 }
