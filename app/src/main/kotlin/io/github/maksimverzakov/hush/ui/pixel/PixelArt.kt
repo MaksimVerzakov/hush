@@ -6,6 +6,28 @@ import io.github.maksimverzakov.hush.model.SoundType
 class Sprite(val width: Int, val height: Int, val xs: IntArray, val ys: IntArray) {
     val size: Int get() = xs.size
 
+    /** The unlit cells that closed outlines hold, as `y * width + x`. Lines that touch at corners count as closed. */
+    val inside: IntArray by lazy {
+        val closed = BooleanArray(width * height)
+        for (i in 0 until size) closed[ys[i] * width + xs[i]] = true
+        // Whatever can be reached from the edge without crossing a line is outside.
+        val open = ArrayDeque<Int>()
+        fun visit(x: Int, y: Int) {
+            if (x !in 0 until width || y !in 0 until height || closed[y * width + x]) return
+            closed[y * width + x] = true
+            open.add(y * width + x)
+        }
+        for (x in 0 until width) { visit(x, 0); visit(x, height - 1) }
+        for (y in 0 until height) { visit(0, y); visit(width - 1, y) }
+        while (open.isNotEmpty()) {
+            val cell = open.removeFirst()
+            val x = cell % width
+            val y = cell / width
+            visit(x - 1, y); visit(x + 1, y); visit(x, y - 1); visit(x, y + 1)
+        }
+        closed.indices.filterNot { closed[it] }.toIntArray()
+    }
+
     /** The same picture moved so that its middle column is [x]. */
     fun centeredAt(x: Int): Sprite {
         val shift = x - width / 2

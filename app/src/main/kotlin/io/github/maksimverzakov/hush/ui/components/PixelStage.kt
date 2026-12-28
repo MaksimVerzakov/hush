@@ -213,6 +213,7 @@ private fun PixelPicture(
                 scene.drawMorph(morphs[index], progress, area.centerX - MORPH_CENTER, area.top, color)
             }
         }
+        scene.clearInside(iconSprites[index], iconSprites[(index + 1) % sounds.size], progress, grid.icon)
         drawChanging(iconSprites, iconMorphs, grid.icon, colors.primary.toArgb())
 
         val timerAt = timerPosition()

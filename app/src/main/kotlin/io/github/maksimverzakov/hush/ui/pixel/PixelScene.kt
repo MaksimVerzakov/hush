@@ -72,6 +72,23 @@ class PixelScene(val grid: PixelGrid) {
         density = density,
     )
 
+    /**
+     * Hides the background inside the closed outlines of an icon, so it looks solid. On the way to
+     * [next] the cells change over one by one, like everything else.
+     */
+    fun clearInside(sprite: Sprite, next: Sprite, progress: Float, area: CellRect) {
+        fun clear(shape: Sprite, isShown: (Float) -> Boolean) {
+            val left = area.centerX - shape.width / 2
+            for (cell in shape.inside) {
+                val x = cell % shape.width
+                val y = cell / shape.width
+                if (isShown(PixelField.hash(x, y, 14))) plot(left + x, area.top + y, 0)
+            }
+        }
+        clear(sprite) { it >= progress }
+        if (progress > 0f) clear(next) { it < progress }
+    }
+
     fun drawMorph(
         morph: PixelMorph,
         progress: Float,

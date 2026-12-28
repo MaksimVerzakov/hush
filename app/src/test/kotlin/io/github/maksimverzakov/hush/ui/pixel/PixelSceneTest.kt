@@ -116,6 +116,23 @@ class PixelSceneTest {
     }
 
     @Test
+    fun closedIcons_hideTheBackgroundInside() {
+        val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
+        val icons = SoundType.entries.associateWith(PixelArt::icon)
+        val closed = listOf(SoundType.WOMB, SoundType.RAIN, SoundType.FAN, SoundType.CAR, SoundType.PLANE)
+        for (sound in closed) {
+            val icon = icons.getValue(sound)
+            assertTrue("$sound is not closed", icon.inside.size > 20)
+            val scene = PixelScene(grid)
+            scene.argb.fill(INK)
+            scene.clearInside(icon, icon, 0f, grid.icon)
+            assertEquals("$sound", icon.inside.size, scene.argb.count { it == 0 })
+        }
+        // An open shape holds nothing.
+        assertEquals(0, icons.getValue(SoundType.BROWN_NOISE).inside.size)
+    }
+
+    @Test
     fun arrows_growAsTheyStretch_andMirrorEachOther() {
         for (arrows in listOf(PixelArt.previous, PixelArt.next)) {
             assertEquals(arrows.sortedBy { it.height }, arrows)
