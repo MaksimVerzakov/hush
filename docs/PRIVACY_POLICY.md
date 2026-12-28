@@ -1,10 +1,10 @@
 # Privacy Policy: Hush
 
-Effective December 27, 2026
+Effective December 28, 2026
 
 ## Summary
 
-Hush works entirely on your phone. It collects no personal data, and the developer receives none.
+Hush works entirely on your phone. It collects no personal data, and the developer, Punk Tactics, receives none.
 
 The app has no internet permission and contains no ads, in-app purchases, accounts, analytics, or crash reporting.
 
@@ -20,7 +20,7 @@ The app has no internet permission and contains no ads, in-app purchases, accoun
 
 The app does not send, share, or sell any data to anyone. Android cloud backup is disabled for the app (`allowBackup="false"`), so even your saved sound and timer preferences stay only on your device.
 
-The info page has two links, to the maker's website and to a support page. They open in your browser only when you tap them, and those websites have their own privacy policies.
+The info page has three links: to the Hush page on the maker's website, to a support page on Ko-fi, and to this policy on GitHub. They open in your browser only when you tap them, and those websites have their own privacy policies.
 
 ## How long data is kept
 

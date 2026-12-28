@@ -81,7 +81,7 @@ grep "uses-permission" app/build/intermediates/merged_manifest/release/processRe
 ## 4. Publish the Privacy Policy URL
 
 Google Play requires a public HTTPS URL for [`docs/PRIVACY_POLICY.md`](./PRIVACY_POLICY.md):
-- **Option A:** Link directly to `https://github.com/MaksimVerzakov/hush/blob/main/docs/PRIVACY_POLICY.md` (or enable GitHub Pages for a clean web page).
+- **Option A:** Link directly to `https://github.com/Punk-Tactics/hush/blob/main/docs/PRIVACY_POLICY.md` (or enable GitHub Pages for a clean web page).
 - **Option B:** Host `PRIVACY_POLICY.md` on your personal website or Cloudflare Pages.
 
 ---

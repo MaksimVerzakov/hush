@@ -66,7 +66,7 @@ import io.github.maksimverzakov.hush.ui.pixel.PixelGrid
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
 
 /**
- * How the app works, who built it and how to support it. It covers the main screen cell by cell and
+ * How the app works, who built it, how to support it and the privacy policy. It covers the main screen cell by cell and
  * leaves the same way. The close button takes the place of the button that opened it.
  */
 @Composable
@@ -144,6 +144,8 @@ private fun InfoText(grid: PixelGrid) {
             Spacer(Modifier.height(24.dp))
             val support = stringResource(R.string.info_support, maker)
             Link(support, underlined = support, stringResource(R.string.link_support))
+            val privacy = stringResource(R.string.info_privacy)
+            Link(privacy, underlined = privacy, stringResource(R.string.link_privacy))
         }
     }
 }
