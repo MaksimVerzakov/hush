@@ -66,7 +66,7 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
   - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
   - **Car:** enclosed highway tire-on-asphalt road roar with slow pavement undulation + subdued ~76 Hz cruising engine purr with gentle road-grade drift + soft sealed-window wind hush.
   - **Plane:** broad pressurized cabin airflow and fuselage slipstream + steady twin-engine ~92 Hz fuselage drone with subtle beat shimmer + warm pressurized cabin floor.
-- **Strict Loudness Normalization:** Every sound in `SoundType.entries` is calibrated to `-29.1 dBA ± 1.0 dB` A-weighted RMS (max `1.5 dB` catalog spread) with `>= 35%` energy above `100 Hz` for consistent perceived volume across phone and Bluetooth speakers (enforced in CI by `SleepSoundSynthesizerTest`).
+- **Strict Loudness Normalization:** Every sound in `SoundType.entries` is calibrated to `-38.7 dBA ± 1.0 dB` A-weighted RMS (max `1.5 dB` catalog spread) with `>= 35%` energy above `100 Hz` for consistent perceived volume across phone and Bluetooth speakers (enforced in CI by `SleepSoundSynthesizerTest`). A fixed output gain of `-9.6 dB` puts the loudest sound (Womb) at `-23 LUFS`, the EBU R 128 broadcast level.
 - **Click-Free Transitions:**
   - Start/resume: ~120 ms raised-cosine play envelope ramp starting from exact zero.
   - Stop/pause: smooth ~90 ms cosine `AudioTrack.setVolume()` mixer ramp to exact zero + 20 ms settle margin before `pause()`/`flush()` so buffered low-frequency waves (such as Womb) are never hard-chopped mid-cycle.
