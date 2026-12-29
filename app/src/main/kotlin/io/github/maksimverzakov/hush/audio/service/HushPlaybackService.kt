@@ -26,6 +26,7 @@ import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
+import android.view.KeyEvent
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
@@ -189,6 +190,12 @@ class HushPlaybackService : Service() {
             if (promotedForMediaButton) {
                 promoteToForeground()
             }
+            if (promotedForMediaButton && !isPlaying && intent.isPlayKeyPress()) {
+                // The session would deliver this Play later than the check below, which would have
+                // stopped the service by then. Start right away instead.
+                mediaSessionCallback.onPlay()
+                return START_NOT_STICKY
+            }
             MediaButtonReceiver.handleIntent(mediaSession, intent)
             if (promotedForMediaButton) {
                 // MediaSessionCompat dispatches button callbacks asynchronously on mainLooper;
@@ -322,15 +329,18 @@ class HushPlaybackService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun Intent.isPlayKeyPress(): Boolean {
+        val key = getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+        return key.action == KeyEvent.ACTION_DOWN && key.keyCode in PLAY_KEY_CODES
+    }
+
     private fun initMediaSession() {
         mediaSession = MediaSessionCompat(this, MEDIA_SESSION_TAG).apply {
             setCallback(mediaSessionCallback)
-            setMediaButtonReceiver(
-                MediaButtonReceiver.buildMediaButtonPendingIntent(
-                    this@HushPlaybackService,
-                    PlaybackStateCompat.ACTION_PLAY_PAUSE,
-                ),
-            )
+            // MediaSessionCompat registers the manifest's MediaButtonReceiver itself. Don't pass one from
+            // buildMediaButtonPendingIntent(): it carries a fixed Play/Pause key that replaces the real
+            // one, so the press and release of one button arrive as two presses.
             setSessionActivity(createOpenAppPendingIntent())
         }
     }
@@ -900,6 +910,12 @@ class HushPlaybackService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val MEDIA_SESSION_TAG = "HushMediaSession"
         private const val WAKELOCK_TAG = "Hush:PlaybackWakeLock"
+
+        private val PLAY_KEY_CODES = setOf(
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+        )
 
         private const val REQUEST_CODE_OPEN_APP = 100
         private const val REQUEST_CODE_PLAY = 101
