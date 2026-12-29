@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Coordinates gapless, click-free stereo synthesis for a single active [SoundType].
@@ -12,7 +13,8 @@ import kotlin.math.sin
  * Guarantees:
  * - Zero audio recordings or loop boundaries (100% procedural).
  * - Smooth cosine fade-in on start and smooth fade-out on pause (no start/stop clicks).
- * - Equal-power crossfade (~150 ms) when switching between sounds while playing.
+ * - Equal-power crossfade (1.5 s) when switching between sounds while playing, also when the next
+ *   switch comes before the last one is done.
  * - Zipper-free gain smoothing for the 1-minute sleep timer fade-out and audio-focus ducking.
  * - Soft-clipped stereo PCM16 output bounded strictly inside [-32767, 32767].
  *
@@ -37,15 +39,13 @@ class SleepSoundSynthesizer(
     @Volatile
     private var targetDuckingGain: Float = 1f
 
-    private var activeSound: SoundType = initialSound
-    private var activeLeft: NoiseGenerator = createGenerator(initialSound, channelOffset = 0)
-    private var activeRight: NoiseGenerator = createGenerator(initialSound, channelOffset = 1)
+    private var active: Voice = createVoice(initialSound)
 
-    private var outgoingLeft: NoiseGenerator? = null
-    private var outgoingRight: NoiseGenerator? = null
-    private var crossfadeRemainingFrames: Int = 0
-    private val crossfadeTotalFrames: Int = (sampleRate * CROSSFADE_SECONDS).roundToInt().coerceAtLeast(1)
+    /** Sounds still fading out behind [active], one place per [SoundType]. */
+    private val outgoing = arrayOfNulls<Voice>(SoundType.entries.size)
+    private var isCrossfading: Boolean = false
 
+    private val crossfadeStep: Float = 1f / (sampleRate * CROSSFADE_SECONDS).coerceAtLeast(1f)
     private val playRampStep: Float = 1f / (sampleRate * PLAY_RAMP_SECONDS).coerceAtLeast(1f)
     private val gainSmoothAlpha: Float = 1f / (sampleRate * GAIN_SMOOTH_SECONDS).coerceAtLeast(1f)
 
@@ -63,10 +63,12 @@ class SleepSoundSynthesizer(
 
     /**
      * Resets the play envelope to silence before starting a fresh AudioTrack stream
-     * so every start and resume ramps in smoothly with zero click.
+     * so every start and resume ramps in smoothly with zero click. A crossfade cut short by the
+     * pause does not come back.
      */
     fun resetEnvelopeForStart() {
         playEnvelope = 0f
+        finishCrossfade()
     }
 
     /**
@@ -124,26 +126,32 @@ class SleepSoundSynthesizer(
                 continue
             }
 
-            var left = activeLeft.nextSample()
-            var right = activeRight.nextSample()
+            var left = active.left.nextSample()
+            var right = active.right.nextSample()
 
-            if (crossfadeRemainingFrames > 0) {
-                val outL = outgoingLeft
-                val outR = outgoingRight
-                if (outL != null && outR != null) {
-                    val progress = 1f - (crossfadeRemainingFrames.toFloat() / crossfadeTotalFrames.toFloat())
-                    val angle = progress * HALF_PI
-                    val inWeight = sin(angle).toFloat()
-                    val outWeight = cos(angle).toFloat()
-
-                    left = left * inWeight + outL.nextSample() * outWeight
-                    right = right * inWeight + outR.nextSample() * outWeight
+            if (isCrossfading) {
+                active.level = (active.level + crossfadeStep).coerceAtMost(1f)
+                val activeWeight = active.weight()
+                left *= activeWeight
+                right *= activeWeight
+                var power = activeWeight * activeWeight
+                for (index in outgoing.indices) {
+                    val voice = outgoing[index] ?: continue
+                    voice.level -= crossfadeStep
+                    if (voice.level <= 0f) {
+                        outgoing[index] = null
+                        continue
+                    }
+                    val weight = voice.weight()
+                    left += voice.left.nextSample() * weight
+                    right += voice.right.nextSample() * weight
+                    power += weight * weight
                 }
-                crossfadeRemainingFrames--
-                if (crossfadeRemainingFrames == 0) {
-                    outgoingLeft = null
-                    outgoingRight = null
-                }
+                // Two sounds always add up to full power. This holds it there for three or more.
+                val evenOut = 1f / sqrt(power)
+                left *= evenOut
+                right *= evenOut
+                if (active.level >= 1f) finishCrossfade()
             }
 
             out[outIndex++] = softClip(left * masterGain) * OUTPUT_GAIN
@@ -173,25 +181,30 @@ class SleepSoundSynthesizer(
 
     private fun handlePendingSoundSwitch() {
         val next = requestedSound
-        if (next == activeSound) return
+        if (next == active.sound) return
 
-        val nextLeft = createGenerator(next, channelOffset = 0)
-        val nextRight = createGenerator(next, channelOffset = 1)
-
-        if (playEnvelope > 0.001f) {
-            outgoingLeft = activeLeft
-            outgoingRight = activeRight
-            crossfadeRemainingFrames = crossfadeTotalFrames
-        } else {
-            outgoingLeft = null
-            outgoingRight = null
-            crossfadeRemainingFrames = 0
+        if (playEnvelope <= 0.001f) {
+            finishCrossfade()
+            active = createVoice(next)
+            return
         }
-
-        activeLeft = nextLeft
-        activeRight = nextRight
-        activeSound = next
+        // Every sound goes on from the level it has now, so quick switches never jump. Going back
+        // to a sound that is still fading out raises that same sound again.
+        val returning = outgoing[next.ordinal]
+        outgoing[next.ordinal] = null
+        outgoing[active.sound.ordinal] = active
+        active = returning ?: createVoice(next).also { it.level = 0f }
+        isCrossfading = true
     }
+
+    private fun finishCrossfade() {
+        outgoing.fill(null)
+        active.level = 1f
+        isCrossfading = false
+    }
+
+    private fun createVoice(sound: SoundType) =
+        Voice(sound, createGenerator(sound, channelOffset = 0), createGenerator(sound, channelOffset = 1))
 
     private fun createGenerator(sound: SoundType, channelOffset: Int): NoiseGenerator {
         // Distinct deterministic seeds per sound and L/R channel for natural stereo decorrelation
@@ -201,10 +214,17 @@ class SleepSoundSynthesizer(
         return SoundGeneratorFactory.create(sound, sampleRate, seed)
     }
 
+    /** One sound in stereo and how far it is faded in, from 0 to 1. */
+    private class Voice(val sound: SoundType, val left: NoiseGenerator, val right: NoiseGenerator) {
+        var level: Float = 1f
+
+        fun weight(): Float = sin(level * HALF_PI).toFloat()
+    }
+
     companion object {
         const val DEFAULT_SAMPLE_RATE = 44_100
         private const val DEFAULT_BASE_SEED = 0x517CC1B727220A95L
-        private const val CROSSFADE_SECONDS = 0.15f
+        private const val CROSSFADE_SECONDS = 1.5f
         private const val PLAY_RAMP_SECONDS = 0.12f
         private const val GAIN_SMOOTH_SECONDS = 0.02f
         private const val HALF_PI = PI / 2.0
