@@ -594,6 +594,62 @@ class HushPlaybackServiceTest {
         assertEquals("Stop returns only when the sound is gone", 0, audioThreads().size)
     }
 
+    @Test
+    fun pauseFadesOutSoftlyAndPlayDuringTheFadeKeepsTheSameSound() {
+        val service = playingService()
+        val thread = audioThreads().single()
+
+        service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 2)
+        assertFalse(PlaybackRepository.snapshot.value.isPlaying)
+        Thread.sleep(500)
+        assertEquals("The sound should still be fading", listOf(thread), audioThreads())
+
+        service.onStartCommand(HushPlaybackService.createPlayIntent(context, SoundType.RAIN, SleepTimerOption.ENDLESS), 0, 3)
+        Thread.sleep(2_000)
+        assertEquals("Play should bring the same sound back", listOf(thread), audioThreads())
+
+        service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 4)
+        thread.join(5_000)
+        assertFalse("The sound should end after the fade", thread.isAlive)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse("Nothing is left to mute", isListeningForDisconnect())
+    }
+
+    @Test
+    fun speakerDisconnectDuringThePauseFadeSilencesAtOnce() {
+        val service = playingService()
+        service.onStartCommand(HushPlaybackService.createPauseIntent(context), 0, 2)
+        assertTrue(isListeningForDisconnect())
+
+        context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("The fade must not move to the phone's speaker", 0, audioThreads().size)
+        assertFalse(isListeningForDisconnect())
+    }
+
+    @Test
+    fun lostAudioFocusSkipsTheSoftFade() {
+        playingService()
+        val thread = audioThreads().single()
+        val request = shadowOf(context.getSystemService(AudioManager::class.java)).lastAudioFocusRequest
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+
+        thread.join(1_000)
+        assertFalse("A call must not hear a long fade", thread.isAlive)
+    }
+
+    private fun playingService(): HushPlaybackService {
+        val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+        serviceController = controller
+        return controller.get().also {
+            it.onStartCommand(HushPlaybackService.createPlayIntent(context, SoundType.RAIN, SleepTimerOption.ENDLESS), 0, 1)
+        }
+    }
+
+    private fun isListeningForDisconnect() = shadowOf(RuntimeEnvironment.getApplication())
+        .registeredReceivers.any { it.intentFilter.hasAction(AudioManager.ACTION_AUDIO_BECOMING_NOISY) }
+
     private fun audioThreads() = Thread.getAllStackTraces().keys.filter { it.name == "HushAudioThread" && it.isAlive }
 
     @Test
