@@ -2,6 +2,8 @@ package io.github.maksimverzakov.hush.audio.service
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -9,6 +11,7 @@ import android.os.Looper
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.view.KeyEvent
+import androidx.media.session.MediaButtonReceiver
 import io.github.maksimverzakov.hush.model.SleepTimerOption
 import io.github.maksimverzakov.hush.model.SoundType
 import java.time.Duration
@@ -644,6 +647,50 @@ class HushPlaybackServiceTest {
         assertTrue(
             "Cold-start PAUSE media button should stop service instead of staying in foreground",
             shadowOf(service).isStoppedBySelf,
+        )
+    }
+
+    @Test
+    fun speakerPlayButtonStartsPlaybackAfterAndroidStoppedThePausedService() {
+        val playKeys = listOf(
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+        )
+        for (keyCode in playKeys) {
+            val controller = Robolectric.buildService(HushPlaybackService::class.java).create()
+            serviceController = controller
+            val service = controller.get()
+
+            // One button press arrives as a key press and a key release
+            for ((index, keyAction) in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).withIndex()) {
+                val buttonIntent = Intent(Intent.ACTION_MEDIA_BUTTON)
+                    .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(keyAction, keyCode))
+                service.onStartCommand(buttonIntent, 0, index + 1)
+            }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+            assertTrue("Key $keyCode should start playback", PlaybackRepository.snapshot.value.isPlaying)
+            assertFalse("Key $keyCode must not stop the service", shadowOf(service).isStoppedBySelf)
+            controller.destroy()
+            serviceController = null
+        }
+    }
+
+    @Test
+    fun speakerButtonReceiverCarriesNoFixedKey() {
+        serviceController = Robolectric.buildService(HushPlaybackService::class.java).create()
+
+        // A key stored here would replace the real one, turning one press into Play then Pause
+        val fixedKeyIntent = Intent(Intent.ACTION_MEDIA_BUTTON)
+            .setComponent(ComponentName(context, MediaButtonReceiver::class.java))
+        assertNull(
+            PendingIntent.getBroadcast(
+                context,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                fixedKeyIntent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_MUTABLE,
+            ),
         )
     }
 
