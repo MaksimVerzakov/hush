@@ -71,7 +71,7 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
   - Start/resume: ~120 ms raised-cosine play envelope ramp starting from exact zero.
   - Pause: `1.5 s` cosine `AudioTrack.setVolume()` fade while the thread keeps writing sound. Play during the fade raises the same sound again.
   - Phone calls and other apps: ~90 ms cosine mixer ramp. Every stop ends at exact zero + 20 ms settle margin before `pause()`/`flush()` so buffered low-frequency waves (such as Womb) are never hard-chopped mid-cycle.
-  - Sound switching: ~150 ms equal-power sine/cosine crossfade between outgoing and incoming generators.
+  - Sound switching: `1.5 s` equal-power sine/cosine crossfade between outgoing and incoming generators. A switch during a crossfade carries on from the levels each sound has at that moment.
   - Sleep timer fade-out & audio-focus ducking: per-sample one-pole gain smoothing (~20 ms) preventing zipper noise.
   - Output limiting: `tanh` soft-clipping guarantees strict `[-1f, 1f]` bounds.
 

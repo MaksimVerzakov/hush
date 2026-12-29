@@ -144,6 +144,81 @@ class SleepSoundSynthesizerTest {
     }
 
     @Test
+    fun crossfade_blendsGraduallyAndEndsOnTheNewSoundAlone() {
+        val rate = 44_100
+        val switched = SleepSoundSynthesizer(sampleRate = rate, initialSound = SoundType.WHITE_NOISE)
+        switched.setPlaying(true)
+        switched.seconds(0.5f)
+        switched.setSound(SoundType.BROWN_NOISE)
+
+        // White noise is bright and brown is dark, so brightness shows how much white is left.
+        val early = brightness(switched.seconds(0.25f))
+        val middle = brightness(switched.seconds(1f))
+        switched.seconds(0.5f)
+        val done = brightness(switched.seconds(0.5f))
+        assertTrue("White should fade gradually: $early, $middle, $done", early > middle && middle > done * 1.5)
+
+        val brown = SleepSoundSynthesizer(sampleRate = rate, initialSound = SoundType.BROWN_NOISE)
+        brown.setPlaying(true)
+        brown.seconds(0.5f)
+        assertEquals("Only brown should be left", brightness(brown.seconds(1f)), brightness(switched.seconds(1f)), 0.02)
+    }
+
+    @Test
+    fun quickSwitchesDuringACrossfade_keepTheLevelAndNeverJump() {
+        val synth = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = SoundType.BROWN_NOISE)
+        synth.setPlaying(true)
+        synth.seconds(1f)
+        // Deep sounds move slowly from sample to sample, so a jump at a switch stands out.
+        val calm = largestStep(synth.seconds(2f))
+
+        val swipes = listOf(SoundType.WOMB, SoundType.BROWN_NOISE, SoundType.CAR, SoundType.WOMB, SoundType.BROWN_NOISE)
+        val swiped = swipes.flatMap { sound ->
+            synth.setSound(sound)
+            synth.seconds(0.3f).asList()
+        }.toFloatArray()
+        assertTrue("Jump of ${largestStep(swiped)}, normally $calm", largestStep(swiped) < calm * 2f)
+
+        val steady = rms(synth.seconds(2f).copyOfRange(60_000, 160_000))
+        assertTrue("Level should hold: ${rms(swiped)} and $steady", rms(swiped) in steady * 0.6..steady * 1.6)
+    }
+
+    @Test
+    fun startingAgain_dropsTheSoundThatWasFadingOut() {
+        val synth = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = SoundType.WHITE_NOISE)
+        synth.setPlaying(true)
+        synth.seconds(0.5f)
+        synth.setSound(SoundType.BROWN_NOISE)
+        synth.seconds(0.1f)
+        synth.resetEnvelopeForStart()
+        synth.seconds(0.2f)
+
+        val brown = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = SoundType.BROWN_NOISE)
+        brown.setPlaying(true)
+        brown.seconds(0.5f)
+        assertEquals(brightness(brown.seconds(1f)), brightness(synth.seconds(1f)), 0.05)
+    }
+
+    private fun SleepSoundSynthesizer.seconds(seconds: Float): FloatArray {
+        // In chunks, as on the phone, because a switch takes effect at the start of a chunk.
+        val out = FloatArray((sampleRate * seconds).toInt() / 1_024 * 1_024 * 2)
+        val chunk = FloatArray(1_024 * 2)
+        for (start in out.indices step chunk.size) {
+            renderStereo(chunk, 1_024)
+            chunk.copyInto(out, start)
+        }
+        return out
+    }
+
+    private fun rms(stereo: FloatArray) = sqrt(stereo.sumOf { (it * it).toDouble() } / stereo.size)
+
+    private fun largestStep(stereo: FloatArray) = (2 until stereo.size).maxOf { abs(stereo[it] - stereo[it - 2]) }
+
+    /** How strongly the sound changes from sample to sample, compared with its level. */
+    private fun brightness(stereo: FloatArray): Double =
+        rms(FloatArray(stereo.size - 2) { stereo[it + 2] - stereo[it] }) / rms(stereo)
+
+    @Test
     fun computeFadeOutGain_followsSmoothOneMinuteCurve() {
         val fadeMs = 60_000L
         assertEquals(1f, SleepSoundSynthesizer.computeFadeOutGain(120_000L, fadeMs), 0.0001f)
