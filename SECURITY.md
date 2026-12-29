@@ -38,7 +38,7 @@ The built app declares only the minimum permissions required for reliable overni
 
 ## 3. Bluetooth Disconnect & Sudden-Volume Safety
 
-- **No Speaker Jump on Disconnect:** `HushPlaybackService` MUST register `AudioManager.ACTION_AUDIO_BECOMING_NOISY` (with `ContextCompat.RECEIVER_NOT_EXPORTED`) whenever playback is active. When a Bluetooth speaker (e.g., JBL) disconnects or powers off, playback MUST pause and flush `AudioTrack` **immediately** so noise never blasts out of the phone's built-in speaker.
+- **No Speaker Jump on Disconnect:** `HushPlaybackService` MUST register `AudioManager.ACTION_AUDIO_BECOMING_NOISY` (with `ContextCompat.RECEIVER_NOT_EXPORTED`) whenever playback is active, including the fade-out after a pause. When a Bluetooth speaker (e.g., JBL) disconnects or powers off, playback MUST pause and flush `AudioTrack` **immediately** so noise never blasts out of the phone's built-in speaker.
 - **Audio Focus Compliance:** Pause cleanly on `AUDIOFOCUS_LOSS` and `AUDIOFOCUS_LOSS_TRANSIENT` (e.g., incoming phone call), and duck gently on `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`. Never silently override system volume or force volume upward.
 - **Baby-Volume & Click-Free Safety:** Preserve the safe-volume guidance in [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md) and store listing copy (without cluttering the dark bedside canvas per [`DESIGN.md`](./DESIGN.md)), and avoid any sudden clicks, pops, or full-scale spikes on start, pause, or sound switching.
 
@@ -50,7 +50,7 @@ The built app declares only the minimum permissions required for reliable overni
 - **Strict Cross-Sound Loudness Normalization:** Every sound in `SoundType.entries` MUST be calibrated to **`-38.7 dBA ± 1.0 dB`** A-weighted RMS (max `1.5 dB` spread across the catalog) with **`>= 35%`** acoustic energy above `100 Hz` so switching sounds never causes sudden volume jumps near a sleeping baby or drops out on small speakers. Enforced automatically in CI by `SleepSoundSynthesizerTest`.
 - **Bounded, Non-Clipping Output:** All sample outputs MUST pass through DC-blocking filters and the `softClip` limiter, guaranteeing finite samples strictly within `[-1.0, 1.0]` (PCM16 `[-32767, 32767]`) with zero `NaN` or `Infinity` values across multi-hour runs.
 - **Zero Hot-Path Allocations:** `NoiseGenerator.nextSample()` and `SleepSoundSynthesizer.renderStereoPcm16()` MUST NOT allocate objects per sample or per audio chunk, preventing GC pauses and memory leaks during 8+ hour overnight playback.
-- **Wake Lock Leak Prevention:** Every exit path from active playback (`pausePlayback`, `handleTimerExpired`, `stopPlaybackAndService`, `onDestroy`) MUST release the `PARTIAL_WAKE_LOCK`, unregister the noisy receiver, abandon audio focus, and stop the audio thread.
+- **Wake Lock Leak Prevention:** Every exit path from active playback (`pausePlayback`, `handleTimerExpired`, `stopPlaybackAndService`, `onDestroy`) MUST release the `PARTIAL_WAKE_LOCK`, abandon audio focus, and stop the audio thread. The noisy receiver MUST be unregistered as soon as the sound is gone.
 
 ---
 
