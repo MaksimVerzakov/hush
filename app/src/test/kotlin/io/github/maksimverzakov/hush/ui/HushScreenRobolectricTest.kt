@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.swipeUp
 import io.github.maksimverzakov.hush.model.SoundType
 import io.github.maksimverzakov.hush.ui.theme.HushTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -252,13 +254,16 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Play White").assertDoesNotExist()
         composeRule.onNodeWithTag("info_page").performTouchInput { swipeLeft() }
         // and a sideways swipe across the footer opens nothing
-        composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription("Punk Tactics").performTouchInput { swipeLeft() }
         assertEquals(emptyList<String>(), opened)
 
-        composeRule.onNodeWithContentDescription("Punk Tactics").performScrollTo().performClick()
-        composeRule.onNodeWithText("Do good.\nThrow it in the water.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Privacy policy").performClick()
+        composeRule.onNodeWithContentDescription("Punk Tactics").performClick()
+        composeRule.onNodeWithText("Do good.\nThrow it in the water.").assertIsDisplayed()
+        composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()
         composeRule.onNodeWithText("Version 1.0").assertIsDisplayed()
+        val versionBottom = composeRule.onNodeWithText("Version 1.0").getUnclippedBoundsInRoot().bottom
+        val bannerTop = composeRule.onNodeWithContentDescription("Punk Tactics").getUnclippedBoundsInRoot().top
+        assertTrue("The maker's banner comes last", bannerTop >= versionBottom)
         assertEquals(
             listOf(
                 "https://punk-tactics.github.io/hush.html",
