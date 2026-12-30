@@ -131,7 +131,14 @@ object PixelField {
     private const val WALL = 17
     private const val ARCH_RADIUS = 14
     private const val ARCH_SPACING = PIER_WIDTH + ARCH_RADIUS * 2
-    private const val CAR_LENGTH = 32
+    private const val CAR_LENGTH = 36
+    private const val TENDER_LENGTH = 13
+
+    /** How often the engine puffs and how far back its steam reaches, in cells of viaduct. */
+    private const val PUFF_SPACING = 7
+    private const val STEAM_LENGTH = 72
+    private const val STEAM_RISE = 14
+    private const val PUFF_SIZE = 6
     private const val MOON_RADIUS = 9
     private const val STARS = 0.006f
 
@@ -395,8 +402,8 @@ object PixelField {
     }
 
     /**
-     * A steam train crossing a long viaduct at midnight, seen from the side. The engine is the icon and
-     * its lit cars follow it off the screen. The train stays put while the arches pass below it and the
+     * A steam train crossing a long viaduct at midnight, seen from the side. The engine is the icon. Its
+     * tender and lit cars follow it off the screen, under a trail of steam. The train stays put while the arches pass below it and the
      * hills pass far behind it, under a moon and stars that do not move.
      */
     private fun train(g: Cells, t: Double) {
@@ -422,19 +429,35 @@ object PixelField {
         }
         moon(g, g.centerX + 24, max(16, g.centerY - g.radius - 34), t)
 
-        // The cars hide the hills behind them. Their windows are lit.
-        var right = engine - 4
+        steam(g, engine + 20, rail - 21, passed, t)
+
+        // The tender with its coal, then the cars with rounded roofs and lit windows. They hide the hills.
+        val tender = engine - 2 - TENDER_LENGTH
+        for (y in rail - 17..rail - 2) for (x in 0 until engine) g.clear(x, y)
+        for (x in tender until tender + TENDER_LENGTH) {
+            g.reachedPlot(x, rail - 13, t)
+            g.reachedPlot(x, rail - 6, t)
+            val heap = (sin((x - tender + 0.5) / TENDER_LENGTH * PI) * 3.4).toInt()
+            for (y in 1..heap) if ((x + y) and 1 == 0) g.reachedPlot(x, rail - 13 - y, t)
+        }
+        for (y in rail - 12..rail - 7) { g.reachedPlot(tender, y, t); g.reachedPlot(tender + TENDER_LENGTH - 1, y, t) }
+        for (wheel in 0..2) wheel(g, tender + 1 + wheel * 4, rail, t)
+        for (x in engine - 2 until engine) g.reachedPlot(x, rail - 7, t)
+
+        var right = tender - 3
         while (right > 0) {
             val left = right - CAR_LENGTH + 1
-            for (y in rail - 15..rail - 2) for (x in left - 3..right + 3) g.clear(x, y)
-            for (x in left + 1 until right) { g.reachedPlot(x, rail - 15, t); g.reachedPlot(x, rail - 6, t) }
-            for (y in rail - 14..rail - 7) { g.reachedPlot(left, y, t); g.reachedPlot(right, y, t) }
-            for (window in 0 until 4) for (j in 0..2) for (i in 0..2) g.reachedPlot(left + 4 + window * 7 + i, rail - 12 + j, t)
-            for (axle in intArrayOf(left + 4, left + 9, right - 10, right - 5)) for (i in 0..1) {
-                g.reachedPlot(axle + i, rail - 4, t); g.reachedPlot(axle + i, rail - 3, t)
+            for (x in left..right) {
+                val fromEnd = min(x - left, right - x)
+                g.reachedPlot(x, rail - if (fromEnd < 1) 15 else if (fromEnd < 3) 16 else 17, t)
+                g.reachedPlot(x, rail - 14, t)
+                g.reachedPlot(x, rail - 6, t)
             }
-            for (x in right + 1..right + 3) g.reachedPlot(x, rail - 7, t)
-            right = left - 4
+            for (y in rail - 13..rail - 7) { g.reachedPlot(left, y, t); g.reachedPlot(right, y, t) }
+            for (window in 0 until 6) for (j in 0..2) for (i in 0..2) g.reachedPlot(left + 4 + window * 5 + i, rail - 12 + j, t)
+            for (axle in intArrayOf(left + 3, left + 7, right - 9, right - 5)) wheel(g, axle, rail, t)
+            for (x in right + 1..right + 2) g.reachedPlot(x, rail - 7, t)
+            right = left - 3
         }
 
         // The viaduct. Its piers fade into the mist of the valley.
@@ -454,6 +477,42 @@ object PixelField {
             for (y in spring until g.h) {
                 if (hash(at, y, number) < 1.05 - (y - spring) / (g.h * 0.36)) g.reachedPlot(x, y, t)
             }
+        }
+    }
+
+    /** A small round wheel of the tender or a car, three cells wide. */
+    private fun wheel(g: Cells, x: Int, rail: Int, t: Double) {
+        for (j in 0..2) for (i in 0..2) if (i != 1 || j != 1) g.reachedPlot(x + i, rail - 5 + j, t)
+    }
+
+    /**
+     * Puffs from the chimney at ([x], [y]), which hide the hills like the train does. They stay where they
+     * left it, so they trail back at the pace of the viaduct while they rise, swell and break up.
+     */
+    private fun steam(g: Cells, x: Int, y: Int, passed: Int, t: Double) {
+        val newest = passed.floorDiv(PUFF_SPACING)
+        val count = STEAM_LENGTH / PUFF_SPACING
+        val left = x - STEAM_LENGTH - PUFF_SIZE
+        val top = y - STEAM_RISE - PUFF_SIZE * 2
+        val width = x + PUFF_SIZE - left + 1
+        val height = y - top + 1
+        val cloud = BooleanArray(width * height)
+        for (n in newest downTo newest - count + 1) {
+            val age = passed - n * PUFF_SPACING
+            val grown = sqrt(age / STEAM_LENGTH.toDouble())
+            val radius = 1.5 + (PUFF_SIZE - 2.5 + hash(n, 2, 33)) * grown
+            val cx = x - age - left
+            val cy = y - 1 - radius - STEAM_RISE * grown + hash(n, 1, 33) * 2 - top
+            for (j in 0 until height) for (i in max(0, cx - PUFF_SIZE)..min(width - 1, cx + PUFF_SIZE)) {
+                if (hypot((i - cx).toDouble(), j - cy) <= radius) cloud[j * width + i] = true
+            }
+        }
+        for (j in 0 until height) for (i in 0 until width) {
+            if (!cloud[j * width + i]) continue
+            g.clear(left + i, top + j)
+            // Solid at the chimney, then it loses cells for good, so it never flickers.
+            val gone = (x - left - i) / STEAM_LENGTH.toDouble()
+            if (hash(left + i + passed, top + j, 34) > (gone - 0.22) * 1.3) g.reachedPlot(left + i, top + j, t)
         }
     }
 
