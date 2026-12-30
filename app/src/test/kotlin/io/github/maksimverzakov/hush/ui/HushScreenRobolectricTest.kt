@@ -260,8 +260,8 @@ class HushScreenRobolectricTest {
         composeRule.onNodeWithContentDescription("Punk Tactics").performClick()
         composeRule.onNodeWithText("Do good.\nThrow it in the water.").assertIsDisplayed()
         composeRule.onNodeWithText("Privacy policy").performScrollTo().performClick()
-        composeRule.onNodeWithText("Version 1.0").assertIsDisplayed()
-        val versionBottom = composeRule.onNodeWithText("Version 1.0").getUnclippedBoundsInRoot().bottom
+        composeRule.onNodeWithText("Version 1.0.0").assertIsDisplayed()
+        val versionBottom = composeRule.onNodeWithText("Version 1.0.0").getUnclippedBoundsInRoot().bottom
         val bannerTop = composeRule.onNodeWithContentDescription("Punk Tactics").getUnclippedBoundsInRoot().top
         assertTrue("The maker's banner comes last", bannerTop >= versionBottom)
         assertEquals(
