@@ -79,8 +79,8 @@ import io.github.maksimverzakov.hush.ui.pixel.PunkTacticsArt
 import io.github.maksimverzakov.hush.ui.pixel.Sprite
 import io.github.maksimverzakov.hush.ui.theme.QUIET_INK_ALPHA
 
-/** The logo is drawn in half-size cells, so that it stays small. */
-private const val LOGO_CELLS_PER_GRID_CELL = 2
+/** The logo's cells are about half the usual size, so that the motto fits beside it on common phones. */
+private val LOGO_CELL = 1.6.dp
 
 private val SIDE_MARGIN = 32.dp
 private val MAX_TEXT_WIDTH = 420.dp
@@ -127,7 +127,7 @@ fun InfoPage(isOpen: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** The tips in the middle, the maker's banner at the bottom, and the privacy policy and version beside the close button. */
+/** The tips in the middle, then the privacy policy and version, and the maker's banner last, beside the close button. */
 @Composable
 private fun InfoText(grid: PixelGrid) {
     val cell = with(LocalDensity.current) { grid.cellPx.toDp() }
@@ -143,7 +143,7 @@ private fun InfoText(grid: PixelGrid) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 Column(
-                    // Fills the screen, so that the banner is at the bottom, and scrolls when there is more.
+                    // Fills the space above the banner, and scrolls when there is more.
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
                         .heightIn(min = maxHeight)
@@ -153,11 +153,11 @@ private fun InfoText(grid: PixelGrid) {
                 ) {
                     Spacer(Modifier)
                     Tips(grid)
-                    MakerBanner(grid, Modifier.padding(top = 32.dp))
+                    PrivacyAndVersion(Modifier.padding(top = 32.dp))
                 }
             }
             Box(Modifier.width(textWidth)) {
-                PrivacyAndVersion(Modifier.width(bottomRowWidth).heightIn(min = cell * grid.info.height))
+                MakerBanner(grid, Modifier.width(bottomRowWidth).heightIn(min = cell * grid.info.height))
             }
         }
     }
@@ -198,17 +198,18 @@ private fun PrivacyAndVersion(modifier: Modifier) {
     }
 }
 
-/** The small Punk Tactics logo with the motto beside it. A tap opens the website, and the logo dips while pressed. */
+/** The small Punk Tactics logo with the motto beside it, in quiet ink. A tap opens the website, and the logo dips while pressed. */
 @Composable
 private fun MakerBanner(grid: PixelGrid, modifier: Modifier) {
-    val ink = MaterialTheme.colorScheme.primary
+    val ink = MaterialTheme.colorScheme.primary.copy(alpha = QUIET_INK_ALPHA)
     val maker = stringResource(R.string.maker)
     val website = stringResource(R.string.link_website)
     val uriHandler = LocalUriHandler.current
     val touches = remember { MutableInteractionSource() }
     val isPressed by touches.collectIsPressedAsState()
-    val cellPx = (grid.cellPx / LOGO_CELLS_PER_GRID_CELL).coerceAtLeast(1)
-    val cell = with(LocalDensity.current) { cellPx.toDp() }
+    val density = LocalDensity.current
+    val cellPx = with(density) { LOGO_CELL.toPx() }.toInt().coerceAtLeast(1)
+    val cell = with(density) { cellPx.toDp() }
 
     Row(
         modifier = modifier
@@ -218,7 +219,7 @@ private fun MakerBanner(grid: PixelGrid, modifier: Modifier) {
             }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(
             Modifier
@@ -231,7 +232,7 @@ private fun MakerBanner(grid: PixelGrid, modifier: Modifier) {
             text = stringResource(R.string.info_motto),
             style = MaterialTheme.typography.bodyLarge,
             fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = ink,
             modifier = Modifier.weight(1f, fill = false),
         )
     }
