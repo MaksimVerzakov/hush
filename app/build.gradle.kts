@@ -7,11 +7,12 @@ android {
   namespace = "io.github.maksimverzakov.hush"
   compileSdk = 36
   defaultConfig {
-    applicationId = "io.github.maksimverzakov.hush"
+    // Permanent once the app exists in Play Console. The code keeps its own namespace above.
+    applicationId = "com.punktactics.hush"
     minSdk = 26
     targetSdk = 36
     versionCode = 1
-    versionName = "1.0"
+    versionName = "1.0.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
