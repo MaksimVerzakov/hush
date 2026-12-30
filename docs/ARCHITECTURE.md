@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-Hush (`io.github.maksimverzakov.hush`) is a single-module native Android app built with Kotlin, Jetpack Compose (Material 3), and a pure-Kotlin procedural DSP synthesis engine. It targets `minSdk 26` (Android 8.0+) and `compileSdk`/`targetSdk 36`.
+Hush (`com.punktactics.hush`, code in `io.github.maksimverzakov.hush`) is a single-module native Android app built with Kotlin, Jetpack Compose (Material 3), and a pure-Kotlin procedural DSP synthesis engine. It targets `minSdk 26` (Android 8.0+) and `compileSdk`/`targetSdk 36`.
 
 The codebase enforces a strict separation between **pure-JVM testable core logic** (DSP synthesis, monotonic sleep timer, ViewModel state) and **Android framework adapters** (`AudioTrack`, `MediaSessionCompat`, foreground `Service`, `SharedPreferences`).
 

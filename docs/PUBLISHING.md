@@ -1,6 +1,6 @@
 # Publishing & Release Guide (Direct APK & Google Play)
 
-This guide covers both release stages from the Version 1 spec for **Hush** (`io.github.maksimverzakov.hush`):
+This guide covers both release stages from the Version 1 spec for **Hush** (`com.punktactics.hush`):
 1. Direct APK install on your own phone for the overnight JBL Bluetooth test.
 2. Free public release on Google Play (including the 12-tester / 14-day closed test requirement).
 
