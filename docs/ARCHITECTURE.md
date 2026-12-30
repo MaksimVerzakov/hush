@@ -14,7 +14,7 @@ The codebase enforces a strict separation between **pure-JVM testable core logic
 app/src/main/kotlin/io/github/maksimverzakov/hush/
 ├── MainActivity.kt                     # Edge-to-edge host and dark system bar styling
 ├── model/
-│   ├── SoundType.kt                    # 8 sounds ordered by type: White, Pink, Brown, Womb, Rain, Fan, Car, Plane
+│   ├── SoundType.kt                    # 10 sounds ordered by type: White, Pink, Brown, Womb, Rain, Ocean, Fan, Car, Train, Plane
 │   └── SleepTimerOption.kt             # ∞, 30:00, 1:00:00, 2:00:00, 4:00:00, 8:00:00 + 60s fade-out constant
 ├── audio/
 │   ├── dsp/                            # Pure Kotlin, zero Android imports, zero hot-path allocations
@@ -63,8 +63,10 @@ app/src/main/kotlin/io/github/maksimverzakov/hush/
   - **Brown noise:** sample-rate-compensated leaky integrator (1/f²) + warm low-mid speaker body + 38 Hz DC block + 1.05 kHz warm roll-off.
   - **Womb:** 2-stage low-pass muffled fluid cocoon + gentle ~66 BPM lub-dub muffled thump and arterial blood-flow swoosh.
   - **Rain:** distant warm rain wash + gust-modulated pink rain curtain + stochastic filtered-noise micro-bursts for organic raindrop patter (zero tonal sine pings).
+  - **Ocean:** steady distant sea + overlapping waves of uneven length, spacing and strength, each a low swell, a mid-band break and high foam that runs out last. Both channels share the wave timing.
   - **Fan:** band-shaped pink airflow + subtle 114 Hz/228 Hz motor hum + slow 0.19 Hz breeze LFO.
   - **Car:** enclosed highway tire-on-asphalt road roar with slow pavement undulation + subdued ~76 Hz cruising engine purr with gentle road-grade drift + soft sealed-window wind hush.
+  - **Train:** muffled rolling rumble with slow sway + soft outside air + four rounded knocks per 1.6 s rail (two, then two fainter), with a pace that drifts by 3%.
   - **Plane:** broad pressurized cabin airflow and fuselage slipstream + steady twin-engine ~92 Hz fuselage drone with subtle beat shimmer + warm pressurized cabin floor.
 - **Strict Loudness Normalization:** Every sound in `SoundType.entries` is calibrated to `-38.7 dBA ± 1.0 dB` A-weighted RMS (max `1.5 dB` catalog spread) with `>= 35%` energy above `100 Hz` for consistent perceived volume across phone and Bluetooth speakers (enforced in CI by `SleepSoundSynthesizerTest`). A fixed output gain of `-9.6 dB` puts the loudest sound (Womb) at `-23 LUFS`, the EBU R 128 broadcast level.
 - **Click-Free Transitions:**

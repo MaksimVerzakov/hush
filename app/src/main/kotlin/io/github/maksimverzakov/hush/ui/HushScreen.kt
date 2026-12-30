@@ -341,3 +341,37 @@ private fun HushScreenPlanePreview() {
         )
     }
 }
+
+@Preview(name = "Playing - Ocean", showSystemUi = true)
+@Composable
+private fun HushScreenOceanPreview() {
+    HushTheme {
+        HushScreen(
+            uiState = HushUiState(
+                selectedSound = SoundType.OCEAN,
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.ENDLESS,
+            ),
+            onSelectSound = {},
+            onTogglePlayback = {},
+            onSelectTimer = {},
+        )
+    }
+}
+
+@Preview(name = "Playing - Train", showSystemUi = true)
+@Composable
+private fun HushScreenTrainPreview() {
+    HushTheme {
+        HushScreen(
+            uiState = HushUiState(
+                selectedSound = SoundType.TRAIN,
+                isPlaying = true,
+                selectedTimer = SleepTimerOption.ENDLESS,
+            ),
+            onSelectSound = {},
+            onTogglePlayback = {},
+            onSelectTimer = {},
+        )
+    }
+}

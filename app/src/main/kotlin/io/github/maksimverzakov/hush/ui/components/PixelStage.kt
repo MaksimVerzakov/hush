@@ -441,10 +441,10 @@ private fun rememberFieldFrame(
     return frame
 }
 
-/** The ground below the plane moves one whole cell in each frame. Anything else would make it stutter. */
+/** The ground below the plane and the train moves one whole cell in each frame. Anything else would make it stutter. */
 private fun frameNanos(sounds: Pair<Int, Int?>): Long {
-    val plane = SoundType.PLANE.ordinal
-    val rate = if (sounds.first == plane || sounds.second == plane) PixelField.GROUND_SPEED else FRAME_RATE
+    fun passesGround(sound: Int?) = sound == SoundType.PLANE.ordinal || sound == SoundType.TRAIN.ordinal
+    val rate = if (passesGround(sounds.first) || passesGround(sounds.second)) PixelField.GROUND_SPEED else FRAME_RATE
     return 1_000_000_000L / rate
 }
 

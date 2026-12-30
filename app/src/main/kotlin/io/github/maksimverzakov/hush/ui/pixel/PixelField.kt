@@ -116,6 +116,35 @@ object PixelField {
     private const val POSTS = 6
     private const val POST_SIGHT = 6.0
 
+    /** A new swell sets off every few seconds and takes its time to the shore, a share of the height down. */
+    private const val SWELL_SEC = 4.6
+    private const val SWELL_SPEED = 10.0
+    private const val SWELL_MARGIN = 14
+    private const val SHORE = 0.84
+    private const val WASH_SEC = 5.0
+    private const val RUN_UP = 12.0
+
+    /** The viaduct, in cells. One arch spans the space between two piers. */
+    private const val PIER_WIDTH = 7
+
+    /** Plain wall between the rail and the arches. The sound name sits on it. */
+    private const val WALL = 17
+    private const val ARCH_RADIUS = 14
+    private const val ARCH_SPACING = PIER_WIDTH + ARCH_RADIUS * 2
+    private const val CAR_LENGTH = 36
+    private const val TENDER_LENGTH = 13
+
+    /** How often the engine puffs and how far back its steam reaches, in cells of viaduct. */
+    private const val PUFF_SPACING = 7
+    private const val STEAM_LENGTH = 72
+    private const val STEAM_RISE = 14
+    private const val PUFF_SIZE = 6
+    private const val MOON_RADIUS = 9
+    private const val STARS = 0.006f
+
+    /** Hills move one cell for this many cells of viaduct. */
+    private const val HILL_PARALLAX = 5
+
     /** How fast steady pictures spread out from their origin when a sound starts or stops. */
     private const val SPREAD_SPEED = 60.0
 
@@ -129,8 +158,10 @@ object PixelField {
             SoundType.BROWN_NOISE -> brown(grid, t)
             SoundType.WOMB -> womb(grid, t)
             SoundType.RAIN -> rain(grid, t)
+            SoundType.OCEAN -> ocean(grid, t)
             SoundType.FAN -> fan(grid, t)
             SoundType.CAR -> car(grid, t)
+            SoundType.TRAIN -> train(grid, t)
             SoundType.PLANE -> plane(grid, t)
         }
     }
@@ -147,6 +178,15 @@ object PixelField {
 
         fun plot(x: Int, y: Int) {
             if (x in 0 until w && y in 0 until h) out[y * w + x] = 1
+        }
+
+        /** Draws a cell of a steady picture, which spreads from the main circle and leaves the same way. */
+        fun reachedPlot(x: Int, y: Int, t: Double) {
+            if (reached(hypot((x - centerX).toDouble(), (y - centerY).toDouble()), t)) plot(x, y)
+        }
+
+        fun clear(x: Int, y: Int) {
+            if (x in 0 until w && y in 0 until h) out[y * w + x] = 0
         }
 
         fun square(x: Double, y: Double, size: Int) {
@@ -265,6 +305,37 @@ object PixelField {
         }
     }
 
+    /**
+     * The sea seen from the beach at night. Swells come in from the top one after another. Far out they
+     * are only short glints. Closer in they join up and carry foam, then each one runs up the sand,
+     * slides back and is gone.
+     */
+    private fun ocean(g: Cells, t: Double) {
+        val shore = g.h * SHORE
+        val arrival = (shore + SWELL_MARGIN) / SWELL_SPEED
+        val first = floor((t - arrival - WASH_SEC) / SWELL_SEC).toInt()
+        for (n in first..floor(t / SWELL_SEC).toInt()) {
+            val age = t - n * SWELL_SEC
+            val washed = age - arrival
+            if (washed > WASH_SEC) continue
+            // 0 far out, 1 at the sand.
+            val near = (age / arrival).coerceIn(0.0, 1.0)
+            val wash = (washed / WASH_SEC).coerceIn(0.0, 1.0)
+            val base = near * (shore + SWELL_MARGIN) - SWELL_MARGIN + sin(wash * PI * 0.8) * RUN_UP
+            val foam = (near * near * 9).toInt()
+            for (x in 0 until g.w) {
+                val bend = (noise(x / 40.0 + n * 7.3, n + age * 0.03) - 0.5) * 22 + (noise(x / 13.0 + n * 3.1, n + 50.0) - 0.5) * 6
+                val y = (base + bend * (1 - wash * 0.5)).roundToInt()
+                // How much of the crest is still, or already, there at this spot.
+                val body = noise(x / 11.0 + n * 5.7, n * 2.3 + age * 0.12) + near * 0.75 - 0.62
+                if (body > 0 && hash(x, n, 21) > wash) g.reachedPlot(x, y, t)
+                for (k in 1..foam) {
+                    if (hash(x, k, n + 22) < 0.34 * (1 - k / (foam + 1.0)) * near * (1 - wash)) g.reachedPlot(x, y - k, t)
+                }
+            }
+        }
+    }
+
     /** Four curved blades sweep around the main circle. */
     private fun fan(g: Cells, t: Double) {
         val arcs = g.space.fanArcs
@@ -327,6 +398,130 @@ object PixelField {
                     mark(x, top + q * 9 * unit / distance, if (q == 0) max(1, (1.6 * unit / distance).roundToInt()) else 1)
                 }
             }
+        }
+    }
+
+    /**
+     * A steam train crossing a long viaduct at midnight, seen from the side. The engine is the icon. Its
+     * tender and lit cars follow it off the screen, under a trail of steam. The train stays put while the arches pass below it and the
+     * hills pass far behind it, under a moon and stars that do not move.
+     */
+    private fun train(g: Cells, t: Double) {
+        // Whole steps, so everything that moves does so evenly.
+        val passed = (t * GROUND_SPEED).roundToInt()
+        val rail = g.centerY - (g.radius - 31).coerceAtLeast(-8)
+        val engine = g.centerX - PixelGrid.ICON_SIZE / 2
+
+        // Hills, with stars above them.
+        val far = passed.floorDiv(HILL_PARALLAX)
+        var previous = Int.MIN_VALUE
+        for (x in 0 until g.w) {
+            val at = x + far
+            val top = rail - 12 - (noise(at / 34.0, 60.0) * 30 + noise(at / 11.0, 61.0) * 5).roundToInt()
+            val from = if (previous == Int.MIN_VALUE) top else previous
+            for (y in min(from, top)..max(from, top)) g.reachedPlot(x, y, t)
+            previous = top
+            for (y in 0 until min(top - 4, g.h)) {
+                if (hash(x, y, 31) > STARS) continue
+                // Each star blinks out for a moment now and then.
+                if (hash(x, y, floor(t * 0.5 + hash(x, y, 32) * 64).toInt()) > 0.12f) g.reachedPlot(x, y, t)
+            }
+        }
+        moon(g, g.centerX + 24, max(16, g.centerY - g.radius - 34), t)
+
+        steam(g, engine + 20, rail - 21, passed, t)
+
+        // The tender with its coal, then the cars with rounded roofs and lit windows. They hide the hills.
+        val tender = engine - 2 - TENDER_LENGTH
+        for (y in rail - 17..rail - 2) for (x in 0 until engine) g.clear(x, y)
+        for (x in tender until tender + TENDER_LENGTH) {
+            g.reachedPlot(x, rail - 13, t)
+            g.reachedPlot(x, rail - 6, t)
+            val heap = (sin((x - tender + 0.5) / TENDER_LENGTH * PI) * 3.4).toInt()
+            for (y in 1..heap) if ((x + y) and 1 == 0) g.reachedPlot(x, rail - 13 - y, t)
+        }
+        for (y in rail - 12..rail - 7) { g.reachedPlot(tender, y, t); g.reachedPlot(tender + TENDER_LENGTH - 1, y, t) }
+        for (wheel in 0..2) wheel(g, tender + 1 + wheel * 4, rail, t)
+        for (x in engine - 2 until engine) g.reachedPlot(x, rail - 7, t)
+
+        var right = tender - 3
+        while (right > 0) {
+            val left = right - CAR_LENGTH + 1
+            for (x in left..right) {
+                val fromEnd = min(x - left, right - x)
+                g.reachedPlot(x, rail - if (fromEnd < 1) 15 else if (fromEnd < 3) 16 else 17, t)
+                g.reachedPlot(x, rail - 14, t)
+                g.reachedPlot(x, rail - 6, t)
+            }
+            for (y in rail - 13..rail - 7) { g.reachedPlot(left, y, t); g.reachedPlot(right, y, t) }
+            for (window in 0 until 6) for (j in 0..2) for (i in 0..2) g.reachedPlot(left + 4 + window * 5 + i, rail - 12 + j, t)
+            for (axle in intArrayOf(left + 3, left + 7, right - 9, right - 5)) wheel(g, axle, rail, t)
+            for (x in right + 1..right + 2) g.reachedPlot(x, rail - 7, t)
+            right = left - 3
+        }
+
+        // The viaduct. Its piers fade into the mist of the valley.
+        for (x in 0 until g.w) {
+            g.reachedPlot(x, rail, t)
+            val at = (x + passed).mod(ARCH_SPACING)
+            val number = (x + passed).floorDiv(ARCH_SPACING)
+            // Where this column is inside the opening between two piers.
+            val side = at - PIER_WIDTH - ARCH_RADIUS + 0.5
+            if (at < PIER_WIDTH) continue
+            val spring = rail + WALL + ARCH_RADIUS
+            val top = (spring - sqrt(max(0.0, ARCH_RADIUS * ARCH_RADIUS - side * side))).roundToInt()
+            val next = min(kotlin.math.abs(side) + 1, ARCH_RADIUS.toDouble())
+            val bottom = (spring - sqrt(ARCH_RADIUS * ARCH_RADIUS - next * next)).roundToInt()
+            for (y in top..max(top, bottom - 1)) g.reachedPlot(x, y, t)
+            if (at != PIER_WIDTH && at != ARCH_SPACING - 1) continue
+            for (y in spring until g.h) {
+                if (hash(at, y, number) < 1.05 - (y - spring) / (g.h * 0.36)) g.reachedPlot(x, y, t)
+            }
+        }
+    }
+
+    /** A small round wheel of the tender or a car, three cells wide. */
+    private fun wheel(g: Cells, x: Int, rail: Int, t: Double) {
+        for (j in 0..2) for (i in 0..2) if (i != 1 || j != 1) g.reachedPlot(x + i, rail - 5 + j, t)
+    }
+
+    /**
+     * Puffs from the chimney at ([x], [y]), which hide the hills like the train does. They stay where they
+     * left it, so they trail back at the pace of the viaduct while they rise, swell and break up.
+     */
+    private fun steam(g: Cells, x: Int, y: Int, passed: Int, t: Double) {
+        val newest = passed.floorDiv(PUFF_SPACING)
+        val count = STEAM_LENGTH / PUFF_SPACING
+        val left = x - STEAM_LENGTH - PUFF_SIZE
+        val top = y - STEAM_RISE - PUFF_SIZE * 2
+        val width = x + PUFF_SIZE - left + 1
+        val height = y - top + 1
+        val cloud = BooleanArray(width * height)
+        for (n in newest downTo newest - count + 1) {
+            val age = passed - n * PUFF_SPACING
+            val grown = sqrt(age / STEAM_LENGTH.toDouble())
+            val radius = 1.5 + (PUFF_SIZE - 2.5 + hash(n, 2, 33)) * grown
+            val cx = x - age - left
+            val cy = y - 1 - radius - STEAM_RISE * grown + hash(n, 1, 33) * 2 - top
+            for (j in 0 until height) for (i in max(0, cx - PUFF_SIZE)..min(width - 1, cx + PUFF_SIZE)) {
+                if (hypot((i - cx).toDouble(), j - cy) <= radius) cloud[j * width + i] = true
+            }
+        }
+        for (j in 0 until height) for (i in 0 until width) {
+            if (!cloud[j * width + i]) continue
+            g.clear(left + i, top + j)
+            // Solid at the chimney, then it loses cells for good, so it never flickers.
+            val gone = (x - left - i) / STEAM_LENGTH.toDouble()
+            if (hash(left + i + passed, top + j, 34) > (gone - 0.22) * 1.3) g.reachedPlot(left + i, top + j, t)
+        }
+    }
+
+    /** A crescent like the one on the app icon. */
+    private fun moon(g: Cells, cx: Int, cy: Int, t: Double) {
+        for (y in -MOON_RADIUS..MOON_RADIUS) for (x in -MOON_RADIUS..MOON_RADIUS) {
+            g.clear(cx + x, cy + y)
+            val lit = hypot(x.toDouble(), y.toDouble()) < MOON_RADIUS && hypot(x - 3.5, y + 2.5) > MOON_RADIUS - 1
+            if (lit) g.reachedPlot(cx + x, cy + y, t)
         }
     }
 
@@ -403,7 +598,7 @@ object PixelField {
     private val RAIN_LENGTH = intArrayOf(3, 5, 8)
     private val RAIN_SPLASH = doubleArrayOf(6.0, 10.0, 15.0)
 
-    /** Cells of ground that pass each second. */
+    /** Cells of ground that pass each second below the plane and the train. */
     const val GROUND_SPEED = 15
     private const val COAST = 0.5
     private const val FIELD_WIDTH = 22

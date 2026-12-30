@@ -14,7 +14,7 @@ Hush plays one steady sound for as long as you want, through your phone or a Blu
 
 ## Features
 
-- **Eight sounds:** White, Pink, Brown, Womb, Rain, Fan, Car and Plane, all set to about the same loudness.
+- **Ten sounds:** White, Pink, Brown, Womb, Rain, Ocean, Fan, Car, Train and Plane, all set to about the same loudness.
 - **Endless play or a sleep timer:** 30 minutes, 1, 2, 4 or 8 hours, with a gentle fade over the last minute.
 - **Swipe to choose:** left and right for the sound, up and down for the timer.
 - **Pixel look for a dark room:** one soft moonlight blue on a dark screen. Each sound has its own moving background, and the moon button turns it off.
