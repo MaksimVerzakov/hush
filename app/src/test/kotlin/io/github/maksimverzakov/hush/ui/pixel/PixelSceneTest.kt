@@ -155,7 +155,7 @@ class PixelSceneTest {
     fun closedIcons_hideTheBackgroundInside() {
         val grid = PixelGrid.create(1080, 2400, 2.625f, 1f)
         val icons = SoundType.entries.associateWith(PixelArt::icon)
-        val closed = listOf(SoundType.WOMB, SoundType.RAIN, SoundType.FAN, SoundType.CAR, SoundType.PLANE)
+        val closed = listOf(SoundType.WOMB, SoundType.RAIN, SoundType.OCEAN, SoundType.FAN, SoundType.CAR, SoundType.TRAIN, SoundType.PLANE)
         for (sound in closed) {
             val icon = icons.getValue(sound)
             assertTrue("$sound is not closed", icon.inside.size > 20)

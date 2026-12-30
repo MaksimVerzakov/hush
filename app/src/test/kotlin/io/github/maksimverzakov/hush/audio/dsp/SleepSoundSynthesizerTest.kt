@@ -12,7 +12,7 @@ import org.junit.Test
 class SleepSoundSynthesizerTest {
 
     @Test
-    fun allEightSounds_generateBoundedNonSilentGaplessStereoAudio() {
+    fun everySound_generateBoundedNonSilentGaplessStereoAudio() {
         val sampleRate = 44_100
         val chunkFrames = 2_048
         val buffer = FloatArray(chunkFrames * 2)
@@ -371,6 +371,52 @@ class SleepSoundSynthesizerTest {
             "Expected Womb lub-dub window RMS ($beatRms) to clearly exceed rest phase RMS ($restRms)",
             beatRms > restRms * 1.35,
         )
+    }
+
+    /** RMS of each half second, after the start ramp. */
+    private fun halfSeconds(sound: SoundType, seconds: Int): List<Double> {
+        val synth = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = sound)
+        synth.setPlaying(true)
+        val buf = FloatArray(44_100)
+        return List(seconds * 2 + 1) {
+            synth.renderStereo(buf, buf.size / 2)
+            rms(buf)
+        }.drop(1)
+    }
+
+    @Test
+    fun ocean_risesAndFallsInUnevenWaves_butNeverGoesSilent() {
+        val levels = halfSeconds(SoundType.OCEAN, seconds = 60)
+        val mean = levels.average()
+        assertTrue("waves are too flat", levels.max() > levels.min() * 1.6)
+        assertTrue("a wave is far louder than the rest", levels.max() < mean * 1.8)
+        assertTrue("the sea goes silent between waves", levels.min() > mean * 0.4)
+        val crests = (2 until levels.size - 2).filter { i -> (i - 2..i + 2).all { levels[it] <= levels[i] } }
+        assertTrue("expected several waves a minute, got ${crests.size}", crests.size in 6..14)
+        assertTrue("waves come like clockwork", crests.zipWithNext { a, b -> b - a }.distinct().size > 1)
+    }
+
+    @Test
+    fun train_knocksInPairsOverTheRailJoints() {
+        val synth = SleepSoundSynthesizer(sampleRate = 44_100, initialSound = SoundType.TRAIN)
+        synth.setPlaying(true)
+        // Average many rails: 1.6 s each, in slices of 40 ms.
+        val slice = FloatArray(1_764 * 2)
+        val rail = DoubleArray(40)
+        repeat(5) { n ->
+            for (i in rail.indices) {
+                synth.renderStereo(slice, 1_764)
+                if (n > 0) rail[i] += rms(slice)
+            }
+        }
+        val near = rail.slice(listOf(2, 3, 6, 7)).average()
+        val between = rail.slice(9..12).average()
+        val far = rail.slice(14..19).max()
+        val rest = rail.slice(26..38).average()
+        assertTrue("knocks ($near) are lost in the rumble ($rest)", near > rest * 1.15)
+        assertTrue("the next car ($far) is not between the near knocks ($near) and the rest ($rest)", far < near * 1.1 && far > rest * 1.05)
+        assertTrue("no pause between the pairs: $between", between < near * 0.9)
+        assertTrue("knocks ($near) are too sharp for sleep ($rest)", rail.max() < rest * 3)
     }
 
     /**

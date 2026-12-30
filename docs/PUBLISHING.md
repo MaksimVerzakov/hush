@@ -22,7 +22,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### Physical Device & Overnight QA Checklist
 Before moving to Google Play, verify on a real Android phone + JBL (or other Bluetooth) speaker:
-1. **All 8 sounds:** Play White, Pink, Brown, Womb, Rain, Fan, Car, and Plane. Confirm each sound is smooth, pleasant, and starts/stops/switches cleanly with zero clicks or loop gaps.
+1. **All 10 sounds:** Play White, Pink, Brown, Womb, Rain, Ocean, Fan, Car, Train, and Plane. Confirm each sound is smooth, pleasant, and starts/stops/switches cleanly with zero clicks or loop gaps.
 2. **Bluetooth speaker disconnect:** While playing through the JBL, power off or disconnect the speaker. Confirm playback pauses **immediately** and never jumps to the phone's built-in speaker.
 3. **Lock screen controls & timer:** Set a sleep timer (e.g., `30 min`), start playback, and lock the screen. Confirm the lock screen shows the active sound name, timer preset subtitle (`30 min`), Previous/Play-Pause/Next controls, and a scrubbable timer progress bar, and that Play/Pause and Skip work from the lock screen and from the JBL's hardware buttons.
 4. **1-minute fade-out:** Confirm playback fades gently over the last 60 seconds and stops cleanly at `00:00`.

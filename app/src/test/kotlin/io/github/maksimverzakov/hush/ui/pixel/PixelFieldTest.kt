@@ -85,6 +85,29 @@ class PixelFieldTest {
     }
 
     @Test
+    fun train_viaductPassesInWholeCells_whileTheMoonStaysPut() {
+        val step = 1.0 / PixelField.GROUND_SPEED
+        val s = space()
+        val rail = s.centerY - 7
+        // Below the rail, left of the piers' misty ends, everything moves left by one cell per frame.
+        fun arches(cells: ByteArray) = (rail + 1..rail + 30).map { y -> cells.copyOfRange(y * width, (y + 1) * width) }
+        fun moon(cells: ByteArray) = (s.centerY - 80..s.centerY - 64).map { y ->
+            cells.copyOfRange(y * width + s.centerX + 14, y * width + s.centerX + 34).sum()
+        }
+        var t = 40.0
+        var last = draw(SoundType.TRAIN, t)
+        assertTrue(moon(last).sum() > 60)
+        repeat(60) {
+            t += step
+            val now = draw(SoundType.TRAIN, t)
+            arches(last).zip(arches(now)).forEach { (before, after) ->
+                assertArrayEquals(before.copyOfRange(1, width), after.copyOf(width - 1))
+            }
+            last = now
+        }
+    }
+
+    @Test
     fun everySound_looksTheSameWhenItsSpaceIsReused() {
         // Frames in order, a jump back and one far ahead, also while the picture runs out.
         val times = List(20) { 40.0 + it / 15.0 } + listOf(12.0, 12.05, 3_600.0, 40.0)

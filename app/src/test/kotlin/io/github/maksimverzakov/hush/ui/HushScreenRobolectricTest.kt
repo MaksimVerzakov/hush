@@ -203,7 +203,7 @@ class HushScreenRobolectricTest {
 
         controller.selectSound(SoundType.RAIN)
         composeRule.onNodeWithText("Rain").assertIsSelected()
-        composeRule.onNodeWithContentDescription("Next sound: Fan").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Next sound: Ocean").assertIsDisplayed()
     }
 
     @Test

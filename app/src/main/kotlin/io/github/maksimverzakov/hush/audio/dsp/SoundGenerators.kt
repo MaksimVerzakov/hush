@@ -21,8 +21,10 @@ object SoundGeneratorFactory {
         SoundType.BROWN_NOISE -> BrownNoiseGenerator(sampleRate, seed)
         SoundType.WOMB -> WombGenerator(sampleRate, seed)
         SoundType.RAIN -> RainGenerator(sampleRate, seed)
+        SoundType.OCEAN -> OceanGenerator(sampleRate, seed)
         SoundType.FAN -> FanGenerator(sampleRate, seed)
         SoundType.CAR -> CarGenerator(sampleRate, seed)
+        SoundType.TRAIN -> TrainGenerator(sampleRate, seed)
         SoundType.PLANE -> PlaneGenerator(sampleRate, seed)
     }
 }
@@ -413,5 +415,194 @@ class PlaneGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
 
     companion object {
         private const val TWO_PI = 2.0 * PI
+    }
+}
+
+/**
+ * Calm surf heard from the beach, built from filtered noise only:
+ * - A low, distant sea that never stops
+ * - One wave after another, each a little different: a deep swell, the break, then foam running out
+ *
+ * A wave starts before the last one has run out, so the sound rises and falls but never goes silent.
+ */
+class OceanGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
+    private val sr = sampleRate.toFloat().coerceAtLeast(8_000f)
+    private val rng = FastRandom(seed)
+
+    // Both channels must hear the same waves, so their timing has its own seed.
+    private val waveRng = FastRandom(WAVE_SEED)
+    private val pink = PinkNoiseFilter()
+
+    private val seaLp = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 420f, q = 0.6f)
+    private val swellLp = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 620f, q = 0.6f)
+    private val breakBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 1_000f, q = 0.5f)
+    private val foamHp = BiquadFilter(sampleRate).configureHighPass(cutoffHz = 1_900f, q = 0.6f)
+    private val foamLp = OnePoleLowPass(sampleRate, cutoffHz = 4_800f)
+    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 38f)
+
+    // Age, length and strength of the waves that can be heard at once.
+    private val ages = FloatArray(WAVES)
+    private val lengths = FloatArray(WAVES)
+    private val strengths = FloatArray(WAVES)
+    private var turn = 0
+    private var untilNext = 0f
+
+    // Waves change slowly, so their levels are worked out every [BLOCK] samples and glide in between.
+    private val blockSec = BLOCK / sr
+    private var blockLeft = 0
+    private var swell = 0f
+    private var breaking = 0f
+    private var foam = 0f
+    private var swellStep = 0f
+    private var breakingStep = 0f
+    private var foamStep = 0f
+
+    init {
+        // Start with one wave coming in and one running out, not with an empty sea.
+        addWave(age = 6.7f)
+        addWave(age = 1.3f)
+        untilNext = 4.9f
+        measure()
+        swell += swellStep * BLOCK
+        breaking += breakingStep * BLOCK
+        foam += foamStep * BLOCK
+    }
+
+    override fun nextSample(): Float {
+        if (blockLeft == 0) {
+            measure()
+            blockLeft = BLOCK
+        }
+        blockLeft--
+        swell += swellStep
+        breaking += breakingStep
+        foam += foamStep
+
+        val pinkSample = pink.process(rng.nextBipolarFloat())
+        val combined = seaLp.process(pinkSample) * 0.62f +
+            swellLp.process(pinkSample) * swell * 0.80f +
+            breakBand.process(pinkSample) * (0.13f + breaking) * 0.70f +
+            foamLp.process(foamHp.process(pinkSample)) * foam * 0.58f
+        return dcBlock.process(combined) * LEVEL
+    }
+
+    private fun addWave(age: Float) {
+        ages[turn] = age
+        lengths[turn] = 10.5f + waveRng.nextUnitFloat() * 3.5f
+        strengths[turn] = 0.72f + waveRng.nextUnitFloat() * 0.28f
+        turn = (turn + 1) % WAVES
+        untilNext = 5.2f + waveRng.nextUnitFloat() * 2.6f
+    }
+
+    /** Moves every wave on by one block and aims the three levels at where they will be then. */
+    private fun measure() {
+        untilNext -= blockSec
+        if (untilNext <= 0f) addWave(age = 0f)
+        var swellTo = 0f
+        var breakingTo = 0f
+        var foamTo = 0f
+        for (i in 0 until WAVES) {
+            if (strengths[i] == 0f) continue
+            ages[i] += blockSec
+            val u = ages[i] / lengths[i]
+            swellTo += strengths[i] * hump(u, 0f, 0.36f, 0.85f)
+            breakingTo += strengths[i] * hump(u, 0.12f, 0.42f, 0.95f)
+            foamTo += strengths[i] * hump(u, 0.26f, 0.50f, 1f)
+        }
+        swellStep = (swellTo - swell) / BLOCK
+        breakingStep = (breakingTo - breaking) / BLOCK
+        foamStep = (foamTo - foam) / BLOCK
+    }
+
+    /** Rises from [from] to 1 at [peak] and falls back to 0 at [to], level at all three. */
+    private fun hump(u: Float, from: Float, peak: Float, to: Float): Float {
+        if (u <= from || u >= to) return 0f
+        val x = if (u < peak) (u - from) / (peak - from) else (to - u) / (to - peak)
+        return x * x * (3f - 2f * x)
+    }
+
+    companion object {
+        private const val WAVES = 4
+        private const val BLOCK = 64
+        private const val WAVE_SEED = 0x2F0CEA4L
+        private const val LEVEL = 1.07f
+    }
+}
+
+/**
+ * A sleeping car on a night train:
+ * - Deep, muffled rolling rumble with a slow sway
+ * - Soft air along the outside of the car
+ * - The wheels crossing the rail joints: two soft knocks, two fainter ones from the next car, a rest
+ */
+class TrainGenerator(sampleRate: Int, seed: Long) : NoiseGenerator {
+    private val sr = sampleRate.toDouble().coerceAtLeast(8_000.0)
+    private val rng = FastRandom(seed)
+    private val pink = PinkNoiseFilter()
+
+    private val rumbleLp = BiquadFilter(sampleRate).configureLowPass(cutoffHz = 300f, q = 0.65f)
+    private val floorBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 210f, q = 0.8f)
+    private val airBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 900f, q = 0.6f)
+    private val knockBand = BiquadFilter(sampleRate).configureBandPass(centerHz = 340f, q = 0.9f)
+    private val cabinLp = OnePoleLowPass(sampleRate, cutoffHz = 1_500f)
+    private val dcBlock = OnePoleHighPass(sampleRate, cutoffHz = 38f)
+
+    // Both channels start the rhythm together, so the knocks sit in the middle.
+    private var railSec = 0.0
+    private var paceSec = 0.0
+    private val step = 1.0 / sr
+
+    private var knockPhase = 0.0
+    private var swayPhase = 0.0
+    private val swayInc = TWO_PI * 0.17 / sr
+
+    override fun nextSample(): Float {
+        val pinkSample = pink.process(rng.nextBipolarFloat())
+
+        // The train speeds up and slows down by a few percent, too slowly to notice as such.
+        val pace = 1.0 + sin(paceSec * TWO_PI / 47.0) * 0.03
+        paceSec += step
+        if (paceSec >= 47.0) paceSec -= 47.0
+        railSec += step * pace
+        if (railSec >= RAIL_SEC) railSec -= RAIL_SEC
+
+        var knock = 0.0
+        for (i in KNOCK_AT.indices) {
+            val since = railSec - KNOCK_AT[i]
+            if (since < 0.0 || since > KNOCK_SEC) continue
+            // A rounded start and a short tail: a knock felt through a mattress, not a click.
+            val u = since / KNOCK_SEC
+            val env = if (u < 0.12) 0.5 * (1.0 - cos(PI * u / 0.12)) else (1.0 - u) / 0.88 * exp(-(u - 0.12) * 3.2)
+            knock += env * KNOCK_LEVEL[i]
+        }
+        val thump = if (knock > 0.0001) {
+            knockPhase += TWO_PI * 88.0 / sr
+            if (knockPhase >= TWO_PI) knockPhase -= TWO_PI
+            (sin(knockPhase) * 0.070 + sin(knockPhase * 2.0) * 0.055) * knock
+        } else {
+            knockPhase = 0.0
+            0.0
+        }
+
+        val sway = 1.0f + (sin(swayPhase) * 0.05).toFloat()
+        swayPhase += swayInc
+        if (swayPhase >= TWO_PI) swayPhase -= TWO_PI
+
+        val rolling = (rumbleLp.process(pinkSample) * 0.86f + floorBand.process(pinkSample) * 0.50f) * sway
+        val air = airBand.process(pinkSample) * 0.22f
+        val clack = knockBand.process(pinkSample) * knock.toFloat() * 2.1f
+
+        return dcBlock.process(cabinLp.process(rolling + air + clack + thump.toFloat())) * LEVEL
+    }
+
+    companion object {
+        private const val TWO_PI = 2.0 * PI
+        private const val LEVEL = 1.56f
+
+        /** One 25 m rail at about 56 km/h. */
+        private const val RAIL_SEC = 1.6
+        private const val KNOCK_SEC = 0.13
+        private val KNOCK_AT = doubleArrayOf(0.10, 0.26, 0.56, 0.72)
+        private val KNOCK_LEVEL = doubleArrayOf(1.0, 0.85, 0.55, 0.45)
     }
 }

@@ -4,8 +4,8 @@ import androidx.annotation.StringRes
 import io.github.maksimverzakov.hush.R
 
 /**
- * The eight procedurally generated sleep sounds supported in Hush, ordered logically by type:
- * colored noise (White, Pink, Brown), organic/nature (Womb, Rain), and mechanical (Fan, Car, Plane).
+ * The ten procedurally generated sleep sounds supported in Hush, ordered logically by type:
+ * colored noise (White, Pink, Brown), organic/nature (Womb, Rain, Ocean), and mechanical (Fan, Car, Train, Plane).
  * Only one sound plays at a time (no mixing).
  */
 enum class SoundType(
@@ -30,11 +30,17 @@ enum class SoundType(
     RAIN(
         labelRes = R.string.sound_rain,
     ),
+    OCEAN(
+        labelRes = R.string.sound_ocean,
+    ),
     FAN(
         labelRes = R.string.sound_fan,
     ),
     CAR(
         labelRes = R.string.sound_car,
+    ),
+    TRAIN(
+        labelRes = R.string.sound_train,
     ),
     PLANE(
         labelRes = R.string.sound_plane,

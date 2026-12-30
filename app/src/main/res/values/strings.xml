@@ -8,8 +8,10 @@
     <string name="sound_brown_noise">Brown</string>
     <string name="sound_womb">Womb</string>
     <string name="sound_rain">Rain</string>
+    <string name="sound_ocean">Ocean</string>
     <string name="sound_fan">Fan</string>
     <string name="sound_car">Car</string>
+    <string name="sound_train">Train</string>
     <string name="sound_plane">Plane</string>
 
     <!-- Playback controls -->
